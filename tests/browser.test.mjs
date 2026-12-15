@@ -16,10 +16,10 @@ const SOURCE = readFileSync(PAGE_PATH, "utf8");
 const ENGINES = (process.env.ENGINES || "chromium,firefox,webkit").split(",");
 const FILE_URL = pathToFileURL(PAGE_PATH).href;
 
-// The two settings that define the smallest size, read from the page itself so the test can't drift from it.
-const CSS_PX = Number(SOURCE.match(/const SMALLEST_CSS_PX = (\d+);/)[1]);
+// The setting that defines the smallest size, read from the page itself so the test can't drift from it,
+// and the browser's own minimum font size (none, unless a test sets one).
 const DEVICE_PX = Number(SOURCE.match(/const SMALLEST_DEVICE_PX = (\d+);/)[1]);
-const SMALLEST = [CSS_PX, DEVICE_PX];
+const SMALLEST = [DEVICE_PX, 0];
 
 // Windows: size in CSS pixels, and scale, the number of screen pixels per CSS pixel (devicePixelRatio).
 // A laptop zoomed out to 50% has twice the CSS pixels, each half a screen pixel.
@@ -105,9 +105,9 @@ function initScript({ lockdown }) {
 }
 
 // Opens the page and collects anything that looks like a problem.
-async function openPage(browser, { url = FILE_URL, viewport = VIEWPORTS.laptop, colorScheme = "light", lockdown = false } = {}) {
+async function openPage(browser, { url = FILE_URL, viewport = VIEWPORTS.laptop, colorScheme = "light", lockdown = false, context: given } = {}) {
   const { width, height, scale } = viewport;
-  const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: scale, colorScheme });
+  const context = given || await browser.newContext({ viewport: { width, height }, deviceScaleFactor: scale, colorScheme });
   const page = await context.newPage();
   await page.addInitScript(initScript, { lockdown });
   const problems = [];
@@ -126,6 +126,20 @@ async function openPage(browser, { url = FILE_URL, viewport = VIEWPORTS.laptop, 
   return { page, finish };
 }
 
+// Adds lines of "x" until one more line is refused as too small, and returns the layout then.
+// Lines go in 64 at a time; when that is refused, 32, then 16 and so on, down to one new line.
+async function fillWithLines(page, smallest = SMALLEST) {
+  const value = () => page.evaluate(() => document.getElementById("text").value);
+  await page.focus("#text");
+  await page.keyboard.insertText("x");
+  for (let lines = 64, tries = 0; lines >= 1 && tries < 40; tries++) { // 40 tries is far more than a full window needs
+    const before = await value();
+    await page.keyboard.insertText("\nx".repeat(lines));
+    if ((await value()) === before) lines = Math.floor(lines / 2); // refused: try fewer
+  }
+  return page.evaluate(inspect, smallest);
+}
+
 // Replaces all the text, as one edit (like a paste), and returns what the box then holds.
 async function replaceText(page, value) {
   await page.evaluate(() => { const t = document.getElementById("text"); t.focus(); t.select(); });
@@ -136,14 +150,14 @@ async function replaceText(page, value) {
 
 // Measures what the page did, and works out independently what it should have done.
 function inspect(args) {
-  const [cssPx, devicePx] = args;
+  const [devicePx, browserMinimum] = args;
   const t = document.getElementById("text");
   const W = t.clientWidth;
   const H = t.clientHeight;
   const size = parseFloat(t.style.fontSize);
   const split = t.style.overflowWrap === "anywhere";
   const paddingTop = parseFloat(t.style.paddingTop);
-  const smallest = Math.ceil(Math.max(cssPx, devicePx / devicePixelRatio));
+  const smallest = Math.max(Math.ceil(devicePx / devicePixelRatio), browserMinimum);
   // A copy of the real text box, zero pixels tall, so its scrollHeight is the height of the text.
   const copy = t.cloneNode();
   copy.value = t.value || t.placeholder;
@@ -178,6 +192,9 @@ function inspect(args) {
   return result;
 }
 
+// A short description of a layout, for failure messages.
+const about = (m) => JSON.stringify({ size: m.size, smallest: m.smallest, split: m.split, status: m.status, length: m.value.length, W: m.W, H: m.H });
+
 // The rules every layout must keep. Returns a list of broken rules (empty if all hold).
 function brokenRules(m) {
   const broken = [];
@@ -208,7 +225,7 @@ for (const engine of ENGINES) {
         for (const [textName, value] of Object.entries(TEXTS)) {
           const shown = await replaceText(page, value);
           const m = await page.evaluate(inspect, SMALLEST);
-          assert.deepEqual(brokenRules(m), [], `${viewName}, ${textName}`);
+          assert.deepEqual(brokenRules(m), [], `${viewName}, ${textName}: ${about(m)}`);
           if (shown !== value) {
             // Refused or cut short: only allowed when the text didn't fit at a readable size.
             assert.ok(value.length > m.maxLength || /^Full/.test(m.status), `${viewName}, ${textName}: changed without reason`);
@@ -231,7 +248,7 @@ for (const engine of ENGINES) {
           const value = randomText(random);
           const shown = await replaceText(page, value);
           const m = await page.evaluate(inspect, SMALLEST);
-          assert.deepEqual(brokenRules(m), [], `case ${i} at ${viewport.width}x${viewport.height} x${viewport.scale}: ${JSON.stringify(value)}`);
+          assert.deepEqual(brokenRules(m), [], `case ${i} at ${viewport.width}x${viewport.height} x${viewport.scale}: ${about(m)} ${JSON.stringify(value)}`);
           if (shown !== value.slice(0, m.maxLength)) {
             refused++;
             assert.equal(shown, before, "a refused change must leave the previous text");
@@ -261,21 +278,14 @@ for (const engine of ENGINES) {
 
     test("new lines are refused once the text would get too small, with a message", async () => {
       const { page, finish } = await openPage(browser, { viewport: VIEWPORTS["phone landscape"] });
-      await page.focus("#text");
-      await page.keyboard.insertText("x");
-      let lines = 1;
-      for (let i = 0; i < 60; i++) {
-        await page.keyboard.press("Enter");
-        const value = await page.evaluate(() => document.getElementById("text").value);
-        if (value.split("\n").length === lines) break; // the new line was refused
-        lines = value.split("\n").length;
-        await page.keyboard.insertText("x");
-      }
-      const m = await page.evaluate(inspect, SMALLEST);
-      assert.ok(lines > 3 && lines < 60, `stopped after ${lines} lines`);
-      assert.match(m.status, /^Full/);
+      const m = await fillWithLines(page);
+      const lines = m.value.split("\n").length;
+      await page.keyboard.press("Enter"); // one more, typed
+      assert.equal(await page.evaluate(() => document.getElementById("text").value), m.value, "Enter is refused too");
+      assert.ok(lines > 3, `stopped after ${lines} lines`);
+      assert.equal(m.status, "Full: more text would be too small to read");
       assert.ok(m.size >= m.smallest);
-      assert.deepEqual(brokenRules(m), []);
+      assert.deepEqual(brokenRules(m), [], about(m));
       const { problems } = await finish();
       assert.deepEqual(problems, []);
     });
@@ -283,14 +293,7 @@ for (const engine of ENGINES) {
     test("after the window changes shape, too-long text is shown smaller, can be shortened, and can't grow", async () => {
       // Fill a phone held upright with as many lines as fit, then turn it sideways, where fewer lines fit.
       const { page, finish } = await openPage(browser, { viewport: VIEWPORTS["phone portrait"] });
-      await page.focus("#text");
-      await page.keyboard.insertText("Line");
-      for (let i = 0; i < 100; i++) {
-        const before = await page.evaluate(() => document.getElementById("text").value);
-        await page.keyboard.press("Enter");
-        await page.keyboard.insertText("Line");
-        if (await page.evaluate((b) => document.getElementById("text").value === b + "\nLine", before) === false) break;
-      }
+      await fillWithLines(page);
       await page.setViewportSize({ width: 844, height: 390 });
       await page.waitForFunction(() => document.getElementById("status").textContent.startsWith("Too long"));
       let m = await page.evaluate(inspect, SMALLEST);
@@ -325,7 +328,7 @@ for (const engine of ENGINES) {
       const { page, finish } = await openPage(browser, { viewport: VIEWPORTS.laptop });
       const laptopLimit = await page.evaluate(() => document.getElementById("text").maxLength);
       const value = "The quick brown fox jumps over the lazy dog. ".repeat(Math.ceil(laptopLimit / 45)).slice(0, Math.floor(laptopLimit * 0.7)).trim();
-      assert.equal(await replaceText(page, value), value, "70% of the limit fits");
+      assert.equal((await replaceText(page, value)).length, value.length, `70% of the limit fits: ${about(await page.evaluate(inspect, SMALLEST))}`);
       await page.setViewportSize({ width: 320, height: 240 });
       await page.waitForFunction(() => document.getElementById("status").textContent !== "");
       const before = await page.evaluate(() => document.getElementById("text").value);
@@ -337,27 +340,39 @@ for (const engine of ENGINES) {
       assert.deepEqual(problems, []);
     });
 
-    test("the smallest size counts the screen's own pixels", async () => {
-      // Zoomed out to 50%, a CSS pixel is half a screen pixel, so the smallest size doubles to keep enough pixels.
-      for (const [name, expected] of [["laptop zoomed out to 50%", Math.ceil(DEVICE_PX / 0.5)], ["phone portrait", CSS_PX], ["laptop", CSS_PX]]) {
+    test("the smallest size is 12 screen pixels, whatever the resolution", async () => {
+      // A phone has 3 screen pixels per CSS pixel, so 12 screen pixels are 4 CSS pixels. Zoomed out to 50%,
+      // a CSS pixel is half a screen pixel, so 12 screen pixels are 24 CSS pixels.
+      for (const name of ["phone portrait", "laptop", "laptop zoomed out to 50%"]) {
+        const expected = Math.ceil(DEVICE_PX / VIEWPORTS[name].scale);
         const { page, finish } = await openPage(browser, { viewport: VIEWPORTS[name] });
-        await page.focus("#text");
-        await page.keyboard.insertText("x");
-        for (let i = 0; i < 200; i++) {
-          const before = await page.evaluate(() => document.getElementById("text").value);
-          await page.keyboard.press("Enter");
-          if (await page.evaluate((b) => document.getElementById("text").value === b, before)) break; // refused: full
-          await page.keyboard.insertText("x");
-        }
-        const m = await page.evaluate(inspect, SMALLEST);
-        assert.equal(m.smallest, Math.max(expected, CSS_PX), name);
+        const m = await fillWithLines(page);
+        assert.equal(m.smallest, expected, name);
         assert.match(m.status, /^Full/, `${name}: filled up`);
-        assert.ok(m.size >= m.smallest && m.size < m.smallest + 4, `${name}: full at ${m.size} px, smallest ${m.smallest}`);
-        assert.deepEqual(brokenRules(m), []);
+        assert.ok(m.size >= expected && m.size < expected + 4, `${name}: full at ${m.size} px, smallest ${expected}`);
+        assert.deepEqual(brokenRules(m), [], about(m));
         const { problems } = await finish();
         assert.deepEqual(problems, []);
       }
     });
+
+    if (engine === "firefox") {
+      // Firefox takes the setting as a start-up preference. (Chromium, driven by Playwright, ignores the
+      // same setting in its profile, so it can't be tested there.)
+      test("a minimum font size set in the browser's settings is respected", async () => {
+        const minimum = 10;
+        const minded = await playwright.firefox.launch({ firefoxUserPrefs: { "font.minimum-size.x-western": minimum } });
+        const context = await minded.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 3 });
+        const { page, finish } = await openPage(browser, { viewport: VIEWPORTS["phone portrait"], context });
+        const m = await fillWithLines(page, [DEVICE_PX, minimum]);
+        assert.equal(await page.evaluate(() => smallest), minimum, "the page finds the browser's 10 pixels, larger than 12 screen pixels (4 CSS pixels)");
+        assert.ok(m.size >= minimum && m.size < minimum + 4, `full at ${m.size} px`);
+        assert.deepEqual(brokenRules(m), [], about(m));
+        const { problems } = await finish();
+        assert.deepEqual(problems, []);
+        await minded.close();
+      });
+    }
 
     test("one mode: type straight away; a click in the margin returns the cursor; the counter stays clear of the text", async () => {
       const { page, finish } = await openPage(browser, { viewport: VIEWPORTS["phone portrait"] });
@@ -383,7 +398,8 @@ for (const engine of ENGINES) {
         const title = await page.title();
         const { problems, requests } = await finish();
         assert.deepEqual(problems, [], url);
-        assert.deepEqual(requests, [url], `only the page itself is requested from ${url}`);
+        // Firefox doesn't count opening a file as a request; every browser counts the web server's page.
+        assert.ok(requests.every((r) => r === url) && (url === FILE_URL || requests.length === 1), `only the page itself is requested: ${requests}`);
         assert.equal(title, "Full Screen Text", "HTML-looking text did not run");
         if (url === HTTP_URL) assert.deepEqual(serverRequests, ["/"]);
       }
@@ -403,14 +419,7 @@ for (const engine of ENGINES) {
     if (engine === "chromium") {
       test("an input method (as for Chinese) can finish its word before the check runs", async () => {
         const { page, finish } = await openPage(browser, { viewport: VIEWPORTS["small window"] });
-        await page.focus("#text");
-        await page.keyboard.insertText("x");
-        for (let i = 0; i < 40; i++) { // fill with lines until full
-          const before = await page.evaluate(() => document.getElementById("text").value);
-          await page.keyboard.press("Enter");
-          if (await page.evaluate((b) => document.getElementById("text").value === b, before)) break;
-          await page.keyboard.insertText("x");
-        }
+        await fillWithLines(page);
         const full = await page.evaluate(() => document.getElementById("text").value);
         const cdp = await page.context().newCDPSession(page);
         const word = "\u6b22".repeat(30);

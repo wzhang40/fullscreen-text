@@ -23,12 +23,18 @@ What this project taught, especially surprises and mistakes. Mark a lesson **(ge
 - **(general) Safari on iPhone zooms in on text boxes with text under 16 CSS pixels.** A text box that may show small text should keep at least 16.
 - **(general) A bigger limit makes measuring the bottleneck.** With 44,000 characters allowed, each measurement of the text took about 18 ms, and a search from scratch needed twelve. Starting the search from the current answer cut a key press to three measurements.
 
+- **(general) A browser's minimum font size breaks measuring.** If a person sets one, the browser draws smaller text at that size anyway, so a page that measures text at small sizes gets the wrong answer. Measure a sample at 100 pixels and at 1 pixel to find it. Chromium driven by Playwright ignores the setting in its profile; Firefox takes it as a start-up preference.
+
 ## Testing
 
 - **(general) Break the code on purpose to test the tests.** Of five deliberate faults (no vertical centring, never splitting words, no "Full" check, sizes 3 pixels too big, README out of step), four were caught at once. The missing centring passed, because the check excused any text with no gap above it. With the excuse removed, all five fail and the real page passes.
 - For the simpler version, seven deliberate faults (the five above with README drift swapped for "resolution ignored", plus the old rule for shrunken windows and a search off by one) all made tests fail.
 
 - **(general) Test with more than one font.** A test passed with the Inter font and failed on GitHub's machines, where DejaVu Sans is wider: its fixed sample text no longer fitted the limit. Tests now size their text from the limit the page measures. Reproduced locally by pointing fontconfig at DejaVu Sans (`FONTCONFIG_FILE`).
+
+- **(general) Make test loops fail fast.** A loop that added lines until the page said "Full" ran for over ten minutes when that check was broken on purpose. Every loop needs a cap well above what a working page needs.
+- **(general) Results from GitHub Actions can be read without the web page.** The run's logs, jobs and annotations come from GitHub's REST API (`/actions/runs/ID/logs`, `/jobs`, `/check-runs/ID/annotations`), which the test computer could reach when the web page wanted a sign-in.
+- **WebKit reports an unknown viewport setting as a console error.** `interactive-widget=resizes-content` (Android Chrome only) made every WebKit test fail.
 
 ## Tools
 

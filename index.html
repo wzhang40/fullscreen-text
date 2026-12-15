@@ -2,8 +2,8 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-g+vGjuWKVliaHYQAMnrxbLETJQNFj7XnpGUrFkhN60w='; style-src 'sha256-jDAcePn3xbcLg+ySNoaklO5VKoMjPUqMyNTnrKq1c+Y='; form-action 'none'; base-uri 'none'; require-trusted-types-for 'script'">
-<meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-yyCmP5sox71nVoG8Wb3bqpgZlJOiHzJaNUNrlwo0Wq8='; style-src 'sha256-jDAcePn3xbcLg+ySNoaklO5VKoMjPUqMyNTnrKq1c+Y='; form-action 'none'; base-uri 'none'; require-trusted-types-for 'script'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
 <title>Full Screen Text</title>
 <style>
@@ -32,8 +32,7 @@ body { display: flex; flex-direction: column; background: Canvas; color: CanvasT
 // MIT Licence, copyright wzhang40. TUTORIAL.md explains every part.
 
 // Settings. The README and the tests read these lines.
-const SMALLEST_CSS_PX = 16;    // the smallest font size: 16 CSS pixels (the browser's normal text size),
-const SMALLEST_DEVICE_PX = 12; // and at least 12 of the screen's own pixels, enough to draw any character
+const SMALLEST_DEVICE_PX = 12; // the smallest font size: 12 of the screen's own pixels, about the fewest that draw any character
 const SAMPLE = 'the quick brown fox jumps over the lazy dog'; // typical text, for estimating the limit
 
 const text = document.getElementById('text');   // the text box, which is also the display
@@ -43,14 +42,31 @@ const count = document.getElementById('count');
 const statusLine = document.getElementById('status');
 
 let limit = 0;          // the most characters allowed in this window
+let smallest = 1;       // the smallest font size allowed in this window, in CSS pixels (see smallestSize)
 let accepted = '';      // the last text that passed the check in edited()
 let acceptedSize = 0;   // the font size that text is shown at
 let selection = [0, 0]; // the cursor position before the latest change
 
-// The smallest font size, in CSS pixels, at which every character can still be recognised.
-// devicePixelRatio is how many of the screen's pixels make one CSS pixel (it changes with zoom).
+// The smallest font size allowed, in CSS pixels: 12 screen pixels, or the smallest size this
+// browser draws, if that is larger. devicePixelRatio is how many screen pixels make one CSS pixel
+// (it changes with zoom).
 function smallestSize() {
-  return Math.ceil(Math.max(SMALLEST_CSS_PX, SMALLEST_DEVICE_PX / devicePixelRatio));
+  return Math.max(Math.ceil(SMALLEST_DEVICE_PX / devicePixelRatio), browserMinimum());
+}
+
+// The smallest font size the browser draws, in CSS pixels. Most draw any size, but a person can set
+// a minimum in the browser's settings, and smaller text is then drawn at that size anyway.
+// Found by measuring one line of the sample at 100 pixels and at 1 pixel.
+function browserMinimum() {
+  ruler.style.width = '0';
+  ruler.style.whiteSpace = 'pre'; // no wrapping: the sample stays on one line, which spills out to its full width
+  ruler.value = SAMPLE;
+  ruler.style.fontSize = '100px';
+  const atHundred = ruler.scrollWidth;
+  ruler.style.fontSize = '1px';
+  const atOne = ruler.scrollWidth;
+  ruler.style.whiteSpace = '';
+  return Math.max(1, Math.round(atOne * 100 / atHundred));
 }
 
 // Does the ruler's text fit in a box of width x height pixels at this font size?
@@ -91,8 +107,8 @@ function largestSize(splitWords, width, height, guess) {
 // It becomes the box's maxlength and the counter's limit. The exact check is in edited().
 function estimateLimit(width, height) {
   ruler.style.width = '0';
-  ruler.style.whiteSpace = 'pre'; // no wrapping: the sample stays on one line, which spills out to its full width
-  ruler.style.fontSize = smallestSize() + 'px';
+  ruler.style.whiteSpace = 'pre'; // as in browserMinimum
+  ruler.style.fontSize = smallest + 'px';
   ruler.value = SAMPLE;
   const perCharacter = ruler.scrollWidth / SAMPLE.length;
   const lineHeight = ruler.scrollHeight;
@@ -105,12 +121,12 @@ function estimateLimit(width, height) {
 function layout() {
   const width = text.clientWidth;
   const height = text.clientHeight;
+  smallest = smallestSize();
   limit = estimateLimit(width, height);
   text.maxLength = limit; // the browser itself stops typing and pasting beyond this
   const content = text.value || text.placeholder;
   ruler.style.width = width + 'px';
   ruler.value = content;
-  const smallest = smallestSize();
   const shown = parseFloat(text.style.fontSize) || smallest; // the size shown now: the search starts here
   let splitWords = false;
   let size = largestSize(false, width, height, shown);
@@ -122,7 +138,7 @@ function layout() {
   const used = ruler.scrollHeight;
   text.style.fontSize = size + 'px';
   text.style.overflowWrap = splitWords ? 'anywhere' : 'normal';
-  text.style.paddingTop = Math.max(0, (height - used) / 2) + 'px'; // centre the text from top to bottom
+  text.style.paddingTop = Math.max(0, Math.floor((height - used) / 2)) + 'px'; // centre the text from top to bottom
   text.scrollTop = 0;
   count.textContent = text.value.length + ' / ' + limit;
   statusLine.textContent = limit === 0 ? 'Window too small'
@@ -138,9 +154,10 @@ function edited(composing) {
   const size = layout();
   if (composing) return; // an input method (as for Chinese) is still building a word
   const harmless = size >= acceptedSize && text.value.length <= accepted.length;
-  if (size < smallestSize() && !harmless) {
+  if (size < smallest && !harmless) {
     text.value = accepted;
     text.setSelectionRange(selection[0], selection[1]);
+    text.style.fontSize = acceptedSize + 'px'; // so the search starts from the size this text had
     acceptedSize = layout();
     statusLine.textContent = 'Full: more text would be too small to read';
   } else {

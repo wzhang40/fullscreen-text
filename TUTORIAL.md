@@ -48,36 +48,51 @@ What it deliberately leaves out: full screen (the browser's own full screen work
 
 ## The smallest size
 
-**Lines 35-37: settings**
+**Lines 35-36: settings**
 
 ```js
-const SMALLEST_CSS_PX = 16;    // the smallest font size: 16 CSS pixels (the browser's normal text size),
-const SMALLEST_DEVICE_PX = 12; // and at least 12 of the screen's own pixels, enough to draw any character
+const SMALLEST_DEVICE_PX = 12; // the smallest font size: 12 of the screen's own pixels, about the fewest that draw any character
 const SAMPLE = 'the quick brown fox jumps over the lazy dog'; // typical text, for estimating the limit
 ```
 
-The rule is "every character must still be recognisable". Two kinds of pixel matter:
+The rule is "every character must still be drawn recognisably", counted in the screen's own pixels, the dots the screen is made of. Latin letters can be drawn in a grid only 5 pixels tall, but Chinese characters need about 12 x 12, and even that is barely legible. So the smallest font size is 12 screen pixels.
 
-- **Screen pixels**, the dots the screen is made of. A character needs enough of them to be drawn. Latin letters can be drawn in a grid only 5 pixels tall, but Chinese characters need about 12 x 12, and even that is barely legible. So: at least 12 screen pixels.
-- **CSS pixels**, the unit web pages use. Browsers scale them to the screen, so that a CSS pixel looks about the same size on a phone, a laptop or a TV. Most phones use 3 screen pixels for each CSS pixel. There, 12 screen pixels would be 4 CSS pixels, under a millimetre: drawable, but too small to see. So: at least 16 CSS pixels, the size browsers use for normal text. It is also the size below which Safari on iPhone zooms in when you tap a text box.
-
-Whichever is larger wins. On almost every screen that is 16 CSS pixels. The 12 screen pixels win only when the page is zoomed out below 75%, when a CSS pixel becomes less than one screen pixel.
+That is a rule about pixels, not about eyesight. On a phone, 12 screen pixels can be under a millimetre tall: drawn correctly, but too small for most people to read without zooming in. People can zoom or use a larger screen if they need to. (Safari on iPhone also zooms in by itself when you tap a text box whose text is under 16 CSS pixels.)
 
 The README's limits section and the tests read these lines, so they can't drift apart.
 
-**Lines 52-54: the smallest size for this screen**
+**Lines 50-70: the smallest size for this screen and browser**
 
 ```js
+// The smallest font size allowed, in CSS pixels: 12 screen pixels, or the smallest size this
+// browser draws, if that is larger. devicePixelRatio is how many screen pixels make one CSS pixel
+// (it changes with zoom).
 function smallestSize() {
-  return Math.ceil(Math.max(SMALLEST_CSS_PX, SMALLEST_DEVICE_PX / devicePixelRatio));
+  return Math.max(Math.ceil(SMALLEST_DEVICE_PX / devicePixelRatio), browserMinimum());
+}
+
+// The smallest font size the browser draws, in CSS pixels. Most draw any size, but a person can set
+// a minimum in the browser's settings, and smaller text is then drawn at that size anyway.
+// Found by measuring one line of the sample at 100 pixels and at 1 pixel.
+function browserMinimum() {
+  ruler.style.width = '0';
+  ruler.style.whiteSpace = 'pre'; // no wrapping: the sample stays on one line, which spills out to its full width
+  ruler.value = SAMPLE;
+  ruler.style.fontSize = '100px';
+  const atHundred = ruler.scrollWidth;
+  ruler.style.fontSize = '1px';
+  const atOne = ruler.scrollWidth;
+  ruler.style.whiteSpace = '';
+  return Math.max(1, Math.round(atOne * 100 / atHundred));
 }
 ```
 
-`devicePixelRatio` is the browser's count of screen pixels per CSS pixel: 1 on most desktop screens, 2 or 3 on phones and high-resolution laptops, and less than 1 when the page is zoomed out. Dividing 12 screen pixels by it gives the same size in CSS pixels. `Math.ceil` rounds up to a whole pixel.
+- **Web pages measure in CSS pixels**, which browsers scale to the screen. `devicePixelRatio` is the browser's count of screen pixels per CSS pixel: 1 on most desktop screens, 2 or 3 on phones and high-resolution laptops, and less than 1 when the page is zoomed out. Dividing 12 screen pixels by it gives the size in CSS pixels: 4 on a typical phone, 12 on a typical desktop screen, 24 on a desktop zoomed out to 50%. `Math.ceil` rounds up to a whole pixel, so it is never fewer than 12 screen pixels.
+- **The browser's own minimum.** Most browsers draw text at any size. But a person can set a minimum font size in the browser's settings, and the browser then draws smaller text at that size anyway, so the page's measurements would be wrong. `browserMinimum` finds it by measuring the sample sentence at 100 pixels and at 1 pixel: with no minimum, the 1-pixel line is a hundredth as wide; with a minimum of 10, it is ten hundredths. The larger of the two rules wins.
 
 ## Finding the largest size that fits
 
-**Lines 56-63: does the text fit at this size?**
+**Lines 72-79: does the text fit at this size?**
 
 ```js
 // Does the ruler's text fit in a box of width x height pixels at this font size?
@@ -97,7 +112,7 @@ The browser does the measuring. The page sets the ruler's font size, and the bro
 
 Why a hidden text box, and not a simpler element? The first version measured with a `<div>`. It agreed with the text box until a line ended in a space: a `<div>` lets that space hang past the edge, while a text box counts it, so the `<div>` said "fits" when the text box overflowed by 2 pixels. Measuring with the same kind of element removes the difference. (LESSONS.md has the details.)
 
-**Lines 68-88: the largest size, starting from the size shown now**
+**Lines 84-104: the largest size, starting from the size shown now**
 
 ```js
 function largestSize(splitWords, width, height, guess) {
@@ -129,17 +144,17 @@ Bigger text never fits better than smaller text, so there is one largest size th
 2. **Jump** away from it, up if it fits and down if it doesn't, in steps of 1, 2, 4, 8 and so on, until the answer is passed. Then it lies between `low` and `high`.
 3. **Halve the gap** between them, as in the "guess a number between 1 and 1,000" game, until they are next to each other. `low` is the answer.
 
-A typical key press needs three measurements, and a paste into an empty box about fifteen. Measuring takes longer the more text there is, so this matters: a 4K screen allows over 40,000 characters. Searching from scratch each time took about 12 measurements and 210 ms per key there, and starting from the size shown brought it to 3 measurements and 32 ms on the test computer.
+A typical key press needs three measurements, and a paste into an empty box about fifteen. Measuring takes longer the more text there is, so this matters: a 4K screen allows over 77,000 characters. Searching from scratch each time took about 12 measurements per key, and starting from the size shown brought it to 3. On the test computer, a key press with 55,000 characters on a 4K screen takes about 41 ms.
 
-**Lines 90-101: the character limit (an estimate)**
+**Lines 106-117: the character limit (an estimate)**
 
 ```js
 // About how many characters of typical text fit at the smallest size.
 // It becomes the box's maxlength and the counter's limit. The exact check is in edited().
 function estimateLimit(width, height) {
   ruler.style.width = '0';
-  ruler.style.whiteSpace = 'pre'; // no wrapping: the sample stays on one line, which spills out to its full width
-  ruler.style.fontSize = smallestSize() + 'px';
+  ruler.style.whiteSpace = 'pre'; // as in browserMinimum
+  ruler.style.fontSize = smallest + 'px';
   ruler.value = SAMPLE;
   const perCharacter = ruler.scrollWidth / SAMPLE.length;
   const lineHeight = ruler.scrollHeight;
@@ -152,18 +167,18 @@ The page measures one line of ordinary text at the smallest size, works out the 
 
 This number becomes the box's `maxlength`, the [HTML attribute](https://html.spec.whatwg.org/multipage/form-control-infrastructure.html#attr-fe-maxlength) that makes the browser itself refuse to type or paste beyond it. It counts UTF-16 code units, so some emoji count as 2. It is an estimate: wide letters, long words and new lines use more room than average text.
 
-**Lines 105-131: laying out the text**
+**Lines 121-147: laying out the text**
 
 ```js
 function layout() {
   const width = text.clientWidth;
   const height = text.clientHeight;
+  smallest = smallestSize();
   limit = estimateLimit(width, height);
   text.maxLength = limit; // the browser itself stops typing and pasting beyond this
   const content = text.value || text.placeholder;
   ruler.style.width = width + 'px';
   ruler.value = content;
-  const smallest = smallestSize();
   const shown = parseFloat(text.style.fontSize) || smallest; // the size shown now: the search starts here
   let splitWords = false;
   let size = largestSize(false, width, height, shown);
@@ -175,7 +190,7 @@ function layout() {
   const used = ruler.scrollHeight;
   text.style.fontSize = size + 'px';
   text.style.overflowWrap = splitWords ? 'anywhere' : 'normal';
-  text.style.paddingTop = Math.max(0, (height - used) / 2) + 'px'; // centre the text from top to bottom
+  text.style.paddingTop = Math.max(0, Math.floor((height - used) / 2)) + 'px'; // centre the text from top to bottom
   text.scrollTop = 0;
   count.textContent = text.value.length + ' / ' + limit;
   statusLine.textContent = limit === 0 ? 'Window too small'
@@ -187,7 +202,7 @@ function layout() {
 Step by step:
 
 1. Read the box's size. `clientWidth` and `clientHeight` are the inside of the box, already without the margin.
-2. Update the character limit.
+2. Work out the smallest size (it changes when the page is zoomed) and the character limit.
 3. Copy the text into the ruler, at the box's width. An empty box measures its placeholder, "Type here", so that is shown large too.
 4. First try with **whole words**. Only if that would make the text smaller than the smallest size, allow long words (such as web addresses) to be **split**. So "Supercalifragilisticexpialidocious" shrinks to fit on one line rather than breaking, unless that would make it too small.
 5. Apply the size to the real box, and centre the text from top to bottom by adding half the spare height above it. (A text box can centre text from left to right with `text-align: center`, but has no setting for top to bottom.)
@@ -195,7 +210,7 @@ Step by step:
 
 The page sets sizes through `element.style`, which the security policy allows; it never writes a `style="..."` attribute, which the policy would block.
 
-**Lines 133-150: the exact check after every change**
+**Lines 149-167: the exact check after every change**
 
 ```js
 // After every change to the text: lay it out, and undo the change if it made the text too small.
@@ -206,9 +221,10 @@ function edited(composing) {
   const size = layout();
   if (composing) return; // an input method (as for Chinese) is still building a word
   const harmless = size >= acceptedSize && text.value.length <= accepted.length;
-  if (size < smallestSize() && !harmless) {
+  if (size < smallest && !harmless) {
     text.value = accepted;
     text.setSelectionRange(selection[0], selection[1]);
+    text.style.fontSize = acceptedSize + 'px'; // so the search starts from the size this text had
     acceptedSize = layout();
     statusLine.textContent = 'Full: more text would be too small to read';
   } else {
@@ -218,14 +234,14 @@ function edited(composing) {
 }
 ```
 
-So even under the character limit, a change is refused if it would make the text smaller than the smallest size: for example, one new line too many. The page puts back the last accepted text and the cursor where it was, and says "Full".
+So even under the character limit, a change is refused if it would make the text smaller than the smallest size: for example, one new line too many. The page puts back the last accepted text and the cursor where it was, and says "Full". It lays the text out again starting from the size that text had before, not from the refused text's size: Firefox's tests showed that starting from the refused size could settle on a size too small.
 
 Two cases needed care:
 
 - **The window got smaller.** Turn a phone, or shrink a window, and text that fitted may now be too small. The page never deletes your text: it shows it smaller and says "Too long for this window, shown smaller". A change is then kept only if it makes the text neither longer nor smaller, so you can always delete, and can't make it worse. Both conditions are needed. "Not smaller" alone let new lines through, because sizes are whole pixels and one more line among forty shrinks the text by less than one. "Shorter" alone let through a shorter paste that was still too small. The tests found both.
 - **Input methods.** For Chinese, Japanese and other languages, an input method builds a word over several key presses, and the text box shows the unfinished word. Undoing in the middle would break the input method, so the check waits for the `compositionend` event.
 
-**Lines 152-158: what starts each step**
+**Lines 169-175: what starts each step**
 
 ```js
 text.addEventListener('beforeinput', () => { selection = [text.selectionStart, text.selectionEnd]; });
@@ -239,7 +255,7 @@ new ResizeObserver(() => { acceptedSize = layout(); }).observe(stage);
 
 - `beforeinput` remembers where the cursor was before each change, so a refused change can put it back.
 - A click or tap in the margin puts the cursor in the text, so the whole window is somewhere to type.
-- A [`ResizeObserver`](https://www.w3.org/TR/resize-observer/) lays the text out again whenever the stage changes size: the window resized, a phone turned, the browser's full screen entered or left, or the page zoomed (zooming changes how many CSS pixels fit in the window, and `devicePixelRatio` with it).
+- A [`ResizeObserver`](https://www.w3.org/TR/resize-observer/) lays the text out again whenever the stage changes size: the window resized, a phone turned, the browser's full screen entered or left, or the page zoomed (zooming changes how many CSS pixels fit in the window, and `devicePixelRatio` with it). Moving a window to a screen with a different resolution, without resizing it, is noticed at the next key press.
 
 ## How it stays safe
 
@@ -256,13 +272,13 @@ And the second lock: the code only reads and writes text with `.value` and `.tex
 ## How to check it
 
 - `npm test` checks the safety rules (with the workbench's `page-check`), that the script asks for no extra browser features, the settings named in the README, and this tutorial's excerpts. It needs only Node.js.
-- `npm run test:browser` opens the page in real browsers and checks, against a second, independent measurement, that the text is as large as fits, centred and never cut off. It uses 15 hand-picked texts and 700 random ones, in seven windows of different sizes and resolutions. It also checks the limits (including when zoomed out), that nothing is loaded or sent, and that the page works without what iPhone Lockdown Mode turns off.
+- `npm run test:browser` opens the page in real browsers and checks, against a second, independent measurement, that the text is as large as fits, centred and never cut off. It uses 15 hand-picked texts and 700 random ones, in seven windows of different sizes and resolutions. It also checks the limits (including when zoomed out, and, in Firefox, with a minimum font size set in the browser), that nothing is loaded or sent, and that the page works without what iPhone Lockdown Mode turns off. The same tests run on GitHub's computers in Chromium, Firefox and WebKit whenever the code changes, so anyone can see and repeat them.
 - To check with another font on Linux, point fontconfig at it: `FONTCONFIG_FILE=my-fonts.conf npm run test:browser` (LESSONS.md says more).
 - By hand: open `index.html`, type, resize and zoom the window, and try the README's limits.
 
 ## How to change it
 
-- **Smallest size:** change `SMALLEST_CSS_PX` or `SMALLEST_DEVICE_PX` (lines 35-36), and the README's limits section to match. `npm test` fails until they agree.
+- **Smallest size:** change `SMALLEST_DEVICE_PX` (line 35), and the README's limits section to match. `npm test` fails until they agree.
 - **Margin:** change `5vmin` in lines 12 and 18, and the README.
 - **Font or weight:** change `font: 700 1rem system-ui, sans-serif` in line 14. Use a font already on the device: a downloaded font would need the security policy loosened, and iPhone Lockdown Mode blocks it.
 - **After any change to the styles or script**, update the fingerprints in line 5, or the browser will block the page: `node tests/page-check.mjs index.html --fix-fingerprints`. Then update this tutorial's line numbers and excerpts; `npm test` shows which no longer match.

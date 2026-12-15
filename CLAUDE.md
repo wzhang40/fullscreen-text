@@ -11,9 +11,10 @@ This project follows https://github.com/wzhang40/workbench/blob/main/PRINCIPLES.
   - `tests/page.test.mjs`: safety rules, README limits and tutorial excerpts (Node only)
   - `tests/browser.test.mjs`: sizing, limits, modes and safety in real browsers (Playwright)
   - `tests/page-check.mjs`: copied from workbench/tools/page-check at commit 2651958 (14 December 2026)
+- **Where to test:** on this project's own test computer and on GitHub's (read results through GitHub's REST API), so anyone can repeat the tests. Don't use the person's own computers or their browsers unless the project lives on that computer.
 - **Before every commit:** `npm test` passes, and `npm run test:browser` passes in every engine available. After editing the script or style block, run `node tests/page-check.mjs index.html --fix-fingerprints`. After any edit to `index.html`, update TUTORIAL.md's line numbers and excerpts.
 - **Must stay true:**
-  - The font size is never below `max(SMALLEST_CSS_PX, SMALLEST_DEVICE_PX / devicePixelRatio)` for accepted edits, and the README states both numbers and the 5% margin.
+  - The font size is never below `max(ceil(SMALLEST_DEVICE_PX / devicePixelRatio), the browser's own minimum)` for accepted edits, and the README states the number and the 5% margin.
   - The page asks the browser for nothing beyond showing text: no full screen, screen lock, storage or clipboard.
   - Text is kept whole: a window that shrinks shows it smaller; it never deletes it.
   - The page loads nothing, sends nothing, saves nothing, and never turns text into HTML.

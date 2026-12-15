@@ -81,7 +81,7 @@ Major decisions in this project, newest last. Small, obvious choices don't need 
 - **Decision:** one mode. The Show button, full screen, the screen wake lock and the key handling are gone, about 50 lines. The counter and messages move to a faint line in the bottom margin, so the limit is still shown without a bar taking room from the text. The browser's own full screen still works, and the page follows it.
 - **Trade-offs:** on a phone the screen may dim while the text is shown, unless the phone's settings keep it on. The counter is always visible, though small and faint.
 
-## D11. The smallest size: enough pixels to recognise any character (14 December 2026)
+## D11. The smallest size: enough pixels to recognise any character (14 December 2026; replaced by D13)
 
 - **Context:** wzhang40 asked for the smallest size to be decided by the number of pixels that still make any character recognisable, taking resolution into account. This replaces D3's "1/12 of the window", which kept text readable from across a room but held the limit to about 300 characters.
 - **Options:**
@@ -97,3 +97,16 @@ Major decisions in this project, newest last. Small, obvious choices don't need 
 - **Options:** cap the number of characters; or start the search from the size shown now, which one key press rarely changes by much.
 - **Decision:** start from the size shown, jump outwards in steps of 1, 2, 4, 8 ... until the answer is passed, then halve the gap. A key press now needs about three measurements: 32 ms per key on that 4K screen, 7 ms on a laptop.
 - **Trade-offs:** a slightly longer search function. A paste into an empty box still needs about fifteen measurements (under a second for 30,000 characters on the test computer).
+
+## D13. The smallest size: 12 screen pixels, or the browser's own minimum (14 December 2026)
+
+- **Context:** wzhang40 asked for the smallest size to be 12 pixels, or the smallest font size the browser supports, without worrying for now whether people can see it: they will zoom or change screens if they can't. This drops D11's floor of 16 CSS pixels.
+- **Options:** 12 screen pixels alone; 12 screen pixels or the browser's minimum font size, whichever is larger.
+- **Decision:** the larger of 12 screen pixels (`SMALLEST_DEVICE_PX / devicePixelRatio`) and the browser's minimum. Browsers draw any size unless a person sets a minimum in their settings, and then they draw smaller text at that minimum anyway, which would make the page's measurements wrong. The page finds that minimum by measuring a sample line at 100 pixels and at 1 pixel.
+- **Trade-offs:** on a phone the smallest size is 4 CSS pixels, under a millimetre, and limits grow to about 28,000 characters on a phone and 78,000 on a 4K screen. Safari on iPhone zooms in when a text box with text under 16 CSS pixels is tapped. Chromium driven by the test tool ignores a minimum set in its profile, so that part is tested in Firefox only.
+
+## D14. Test only on computers others can use (14 December 2026)
+
+- **Context:** Some earlier checks used the browser built into the Claude app on wzhang40's own computer. wzhang40 asked for tests to run on the project's own test computer and on GitHub by default, so anyone can repeat them, and for personal computers to be used only for projects kept on them.
+- **Decision:** the tests run on the test computer (Linux, Chromium) and on GitHub's computers (Chromium, Firefox, WebKit). Their results and logs are read through GitHub's public API. The README's "What has been checked" table lists only those checks; the earlier check on a Windows computer is gone from it.
+- **Trade-offs:** no real phone, Windows or Mac has been used. Firefox and WebKit can be run only on GitHub, because the test computer can't download them, so each fix for them takes a push and a couple of minutes.

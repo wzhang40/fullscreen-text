@@ -30,10 +30,8 @@ test("both text boxes have spell-check and autocomplete off", () => {
 });
 
 test("the README states the limits the code enforces", () => {
-  const cssPx = html.match(/const SMALLEST_CSS_PX = (\d+);/)[1];
   const devicePx = html.match(/const SMALLEST_DEVICE_PX = (\d+);/)[1];
   const margin = html.match(/#stage \{[^}]*padding: (\d+)vmin/)[1];
-  assert.ok(readme.includes(`${cssPx} CSS pixels`), `README should say ${cssPx} CSS pixels`);
   assert.ok(readme.includes(`${devicePx} of the screen's own pixels`), `README should say ${devicePx} of the screen's own pixels`);
   assert.ok(readme.includes(`${margin}% of the window's shorter side`), `README should say a ${margin}% margin`);
   for (const message of html.match(/'(Window too small|Too long[^']*|Full:[^']*)'/g).map((m) => m.slice(1, -1))) {
