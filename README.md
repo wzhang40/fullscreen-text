@@ -44,7 +44,9 @@ Limits measured in Chrome's engine (Chromium 158) on a Linux test computer whose
 | The limits work as described above | Tested automatically in Chromium 158 |
 | Loads nothing and sends nothing, from a file or a web server | Tested automatically in Chromium 158 |
 | Works without what iPhone Lockdown Mode turns off | Simulated in Chromium 158 (those features removed before the page loads). Not yet tried in Lockdown Mode on a device |
-| Firefox and Safari's engine (WebKit) | The same tests are set up to run on GitHub for both, but have not run yet |
+| The same, with another font | Tested automatically in Chromium on GitHub's Linux computers (DejaVu Sans) on 14 December 2026 |
+| Works on Windows | Checked in Chrome 156 on Windows (Segoe UI font) on 14 December 2026: sizes without overflow, limit 210 in a 1024 x 768 window, "Full" refuses a change that is too long |
+| Firefox and Safari's engine (WebKit) | **Failing.** The tests ran on GitHub on 14 December 2026 and failed in both; the cause is being investigated. Until then, treat Firefox and Safari as untested |
 | Real phones, full screen, keeping the screen on | Not yet tried by hand. Expected from the browsers' documentation |
 
 ## Files
