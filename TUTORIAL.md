@@ -30,7 +30,7 @@ What it deliberately leaves out: full screen (the browser's own full screen work
 ```css
 #stage { flex: 1; min-height: 0; display: flex; padding: 5vmin 5vmin 0; }
 #text, #ruler { box-sizing: border-box; margin: 0; padding: 0; border: 0; resize: none; overflow: hidden; outline: none;
-  background: transparent; color: inherit; font: 700 1rem system-ui, sans-serif; text-align: center; white-space: pre-wrap; }
+  background: transparent; color: inherit; font: 700 1rem system-ui, sans-serif; text-align: center; white-space: break-spaces; }
 #text { flex: 1; min-width: 0; }
 #text::placeholder { color: GrayText; opacity: 1; }
 #ruler { position: absolute; top: 0; left: 0; height: 0; visibility: hidden; }
@@ -43,7 +43,7 @@ What it deliberately leaves out: full screen (the browser's own full screen work
 - The margin is `5vmin`: 5% of the window's shorter side. (`vmin` is 1% of the shorter side.) The stage has it on the top, left and right. At the bottom, the counter line takes its place: it is at least `5vmin` tall, so the counter sits in the bottom margin rather than taking room from the text.
 - The text box fills the stage. `min-width: 0` stops a big font from making the box wider than the window.
 - The text box and the ruler share one rule, so they always use the same font and wrap lines the same way. `font: 700 ...` is bold, in the device's own font. The line height is the font's own (`normal`), so tall letters never stick out of their line.
-- `white-space: pre-wrap` keeps your line breaks and spaces, and wraps long lines.
+- `white-space: break-spaces` keeps your line breaks and spaces, and wraps long lines. Unlike the more common `pre-wrap`, it wraps a space that doesn't fit at the end of a line instead of letting it hang past the edge. Firefox counts a hanging space as sticking out at some sizes and not others, which misled the size search; with `break-spaces`, only a word that is truly too long can stick out.
 - The ruler is zero pixels tall. Its text spills out of it, and that spill (its `scrollHeight`) is exactly the height of the text.
 
 ## The smallest size
@@ -92,27 +92,28 @@ function browserMinimum() {
 
 ## Finding the largest size that fits
 
-**Lines 72-79: does the text fit at this size?**
+**Lines 72-80: does the text fit at this size?**
 
 ```js
 // Does the ruler's text fit in a box of width x height pixels at this font size?
 // splitWords false: every word must fit on one line. true: a long word may be split.
-// The ruler is zero pixels tall, so its scrollHeight is the height of its text.
+// The ruler is zero pixels tall, so its scrollHeight is the height of its text. One pixel is kept
+// free at the bottom, as browsers round the height differently.
 function fits(size, splitWords, width, height) {
   ruler.style.fontSize = size + 'px';
   ruler.style.overflowWrap = splitWords ? 'anywhere' : 'normal';
-  return ruler.scrollWidth <= width && ruler.scrollHeight <= height;
+  return ruler.scrollWidth <= width && ruler.scrollHeight < height;
 }
 ```
 
 The browser does the measuring. The page sets the ruler's font size, and the browser lays the text out exactly as it would in the real box. Then:
 
-- `scrollHeight` is how tall the text is. It must not be taller than the box.
+- `scrollHeight` is how tall the text is. It must be at least one pixel shorter than the box, because browsers round heights differently: in Firefox, text that exactly filled the box overflowed it by a pixel.
 - `scrollWidth` is how wide it is. With `overflow-wrap: normal`, a word is never split, so a word too long for one line sticks out, and `scrollWidth` becomes larger than the box. With `overflow-wrap: anywhere`, the browser may split a word that doesn't fit on a line of its own ([CSS Text, overflow-wrap](https://www.w3.org/TR/css-text-3/#overflow-wrap-property)).
 
 Why a hidden text box, and not a simpler element? The first version measured with a `<div>`. It agreed with the text box until a line ended in a space: a `<div>` lets that space hang past the edge, while a text box counts it, so the `<div>` said "fits" when the text box overflowed by 2 pixels. Measuring with the same kind of element removes the difference. (LESSONS.md has the details.)
 
-**Lines 84-104: the largest size, starting from the size shown now**
+**Lines 85-105: the largest size, starting from the size shown now**
 
 ```js
 function largestSize(splitWords, width, height, guess) {
@@ -146,7 +147,7 @@ Bigger text never fits better than smaller text, so there is one largest size th
 
 A typical key press needs three measurements, and a paste into an empty box about fifteen. Measuring takes longer the more text there is, so this matters: a 4K screen allows over 77,000 characters. Searching from scratch each time took about 12 measurements per key, and starting from the size shown brought it to 3. On the test computer, a key press with 55,000 characters on a 4K screen takes about 41 ms.
 
-**Lines 106-117: the character limit (an estimate)**
+**Lines 107-118: the character limit (an estimate)**
 
 ```js
 // About how many characters of typical text fit at the smallest size.
@@ -167,7 +168,7 @@ The page measures one line of ordinary text at the smallest size, works out the 
 
 This number becomes the box's `maxlength`, the [HTML attribute](https://html.spec.whatwg.org/multipage/form-control-infrastructure.html#attr-fe-maxlength) that makes the browser itself refuse to type or paste beyond it. It counts UTF-16 code units, so some emoji count as 2. It is an estimate: wide letters, long words and new lines use more room than average text.
 
-**Lines 121-147: laying out the text**
+**Lines 122-148: laying out the text**
 
 ```js
 function layout() {
@@ -210,7 +211,7 @@ Step by step:
 
 The page sets sizes through `element.style`, which the security policy allows; it never writes a `style="..."` attribute, which the policy would block.
 
-**Lines 149-167: the exact check after every change**
+**Lines 150-168: the exact check after every change**
 
 ```js
 // After every change to the text: lay it out, and undo the change if it made the text too small.
@@ -241,7 +242,7 @@ Two cases needed care:
 - **The window got smaller.** Turn a phone, or shrink a window, and text that fitted may now be too small. The page never deletes your text: it shows it smaller and says "Too long for this window, shown smaller". A change is then kept only if it makes the text neither longer nor smaller, so you can always delete, and can't make it worse. Both conditions are needed. "Not smaller" alone let new lines through, because sizes are whole pixels and one more line among forty shrinks the text by less than one. "Shorter" alone let through a shorter paste that was still too small. The tests found both.
 - **Input methods.** For Chinese, Japanese and other languages, an input method builds a word over several key presses, and the text box shows the unfinished word. Undoing in the middle would break the input method, so the check waits for the `compositionend` event.
 
-**Lines 169-175: what starts each step**
+**Lines 170-176: what starts each step**
 
 ```js
 text.addEventListener('beforeinput', () => { selection = [text.selectionStart, text.selectionEnd]; });

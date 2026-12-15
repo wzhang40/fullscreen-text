@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-yyCmP5sox71nVoG8Wb3bqpgZlJOiHzJaNUNrlwo0Wq8='; style-src 'sha256-jDAcePn3xbcLg+ySNoaklO5VKoMjPUqMyNTnrKq1c+Y='; form-action 'none'; base-uri 'none'; require-trusted-types-for 'script'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-5DmfoI3cG8AOjD2lNtwfPndRdBvJ8BQC8fspGkZt6dI='; style-src 'sha256-Q1+2YVKV0T0J/hJKANLdmzjqMMbMHeUGNmE2bcaxVrc='; form-action 'none'; base-uri 'none'; require-trusted-types-for 'script'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
 <title>Full Screen Text</title>
@@ -11,7 +11,7 @@ html, body { height: 100%; margin: 0; overflow: hidden; }
 body { display: flex; flex-direction: column; background: Canvas; color: CanvasText; font: 1rem system-ui, sans-serif; }
 #stage { flex: 1; min-height: 0; display: flex; padding: 5vmin 5vmin 0; }
 #text, #ruler { box-sizing: border-box; margin: 0; padding: 0; border: 0; resize: none; overflow: hidden; outline: none;
-  background: transparent; color: inherit; font: 700 1rem system-ui, sans-serif; text-align: center; white-space: pre-wrap; }
+  background: transparent; color: inherit; font: 700 1rem system-ui, sans-serif; text-align: center; white-space: break-spaces; }
 #text { flex: 1; min-width: 0; }
 #text::placeholder { color: GrayText; opacity: 1; }
 #ruler { position: absolute; top: 0; left: 0; height: 0; visibility: hidden; }
@@ -71,11 +71,12 @@ function browserMinimum() {
 
 // Does the ruler's text fit in a box of width x height pixels at this font size?
 // splitWords false: every word must fit on one line. true: a long word may be split.
-// The ruler is zero pixels tall, so its scrollHeight is the height of its text.
+// The ruler is zero pixels tall, so its scrollHeight is the height of its text. One pixel is kept
+// free at the bottom, as browsers round the height differently.
 function fits(size, splitWords, width, height) {
   ruler.style.fontSize = size + 'px';
   ruler.style.overflowWrap = splitWords ? 'anywhere' : 'normal';
-  return ruler.scrollWidth <= width && ruler.scrollHeight <= height;
+  return ruler.scrollWidth <= width && ruler.scrollHeight < height;
 }
 
 // The largest whole-pixel font size at which the ruler's text fits (0 if none).

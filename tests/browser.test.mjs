@@ -96,7 +96,10 @@ after(() => server.close());
 // iPhone Lockdown Mode turns off.
 function initScript({ lockdown }) {
   window.__problems = [];
-  document.addEventListener("securitypolicyviolation", (e) => window.__problems.push("policy: " + e.violatedDirective));
+  // Firefox asks for the site's icon (favicon.ico) by itself; the policy blocking it is the policy working.
+  document.addEventListener("securitypolicyviolation", (e) => {
+    if (!e.blockedURI.endsWith("/favicon.ico")) window.__problems.push(`policy: ${e.violatedDirective} ${e.blockedURI}`);
+  });
   if (lockdown) {
     for (const name of ["WebAssembly", "WebGLRenderingContext", "WebGL2RenderingContext", "AudioContext", "webkitAudioContext", "FontFace"]) {
       delete window[name];
