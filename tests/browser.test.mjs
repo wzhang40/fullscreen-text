@@ -115,7 +115,9 @@ async function openPage(browser, { url = FILE_URL, viewport = VIEWPORTS.laptop, 
   await page.addInitScript(initScript, { lockdown });
   const problems = [];
   const requests = [];
-  page.on("console", (m) => { if (m.type() === "error") problems.push("console: " + m.text()); });
+  // Firefox's own favicon loader reports the policy blocking favicon.ico as an error: that is the policy working.
+  const faviconBlocked = (text) => text.includes("FaviconLoader") && text.includes("/favicon.ico");
+  page.on("console", (m) => { if (m.type() === "error" && !faviconBlocked(m.text())) problems.push("console: " + m.text()); });
   page.on("pageerror", (e) => problems.push("error: " + e.message));
   page.on("dialog", (d) => { problems.push("dialog: " + d.message()); d.dismiss(); });
   page.on("request", (r) => requests.push(r.url()));

@@ -36,6 +36,8 @@ What this project taught, especially surprises and mistakes. Mark a lesson **(ge
 - **(general) Results from GitHub Actions can be read without the web page.** The run's logs, jobs and annotations come from GitHub's REST API (`/actions/runs/ID/logs`, `/jobs`, `/check-runs/ID/annotations`), which the test computer could reach when the web page wanted a sign-in.
 - **WebKit reports an unknown viewport setting as a console error.** `interactive-widget=resizes-content` (Android Chrome only) made every WebKit test fail.
 
+- **(general) Firefox asks for `/favicon.ico` by itself**, and when the page's policy (`default-src 'none'`) blocks it, Firefox's favicon loader logs a console error and the page sees a policy violation. Allowing it would loosen the policy for nothing, so the tests ignore exactly that message.
+
 ## Tools
 
 - **The build computer's network may block browser downloads.** Only a preinstalled Chromium was available, so Firefox and WebKit are left to the GitHub workflow. The README says which engines have actually run.
