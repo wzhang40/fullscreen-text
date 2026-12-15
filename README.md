@@ -45,7 +45,8 @@ Limits measured in Chrome's engine (Chromium 158) on a Linux test computer whose
 | The limits work as described above, including the screen-pixel rule when zoomed out | Tested automatically in Chromium 158 |
 | Loads nothing and sends nothing, from a file or a web server | Tested automatically in Chromium 158 |
 | Works without what iPhone Lockdown Mode turns off | Simulated in Chromium 158 (those features removed before the page loads). Not yet tried in Lockdown Mode on a device |
-| The same, with another font | Tested automatically in Chromium 158 with DejaVu Sans, the font on GitHub's Linux computers |
+| The same, with another font | Tested automatically in Chromium 158 with DejaVu Sans, here and on GitHub's Linux computers (14 December 2026) |
+| Works on Windows | Checked in Chrome 156 on Windows (Segoe UI font, display scale 125%) on 14 December 2026: limit 3,751 in a 1024 x 768 window, text sized without overflow, and "Full" refusing 61 lines |
 | The tests catch real faults | Seven faults put in on purpose (no centring, never splitting words, no "Full" check, sizes 3 px too big, resolution ignored, the old rule for shrunken windows, a search off by one): every one made tests fail |
 | Firefox and Safari's engine (WebKit) | **Not known.** The tests run on GitHub in both, but failed for the first version, for a reason not yet seen (GitHub shows the logs only to signed-in users). Treat Firefox and Safari as untested |
 | Real phones | Not yet tried by hand |
