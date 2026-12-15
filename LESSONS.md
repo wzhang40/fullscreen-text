@@ -40,4 +40,6 @@ What this project taught, especially surprises and mistakes. Mark a lesson **(ge
 
 ## Tools
 
+- **(general) A page-reading tool may strip what you need to check.** A web fetch tool returned the live page without its `<head>` or script, so it could not confirm the deployed code. A workflow step on GitHub that downloads the live page and compares it byte for byte with the commit can, and anyone can read its result.
+
 - **The build computer's network may block browser downloads.** Only a preinstalled Chromium was available, so Firefox and WebKit are left to the GitHub workflow. The README says which engines have actually run.

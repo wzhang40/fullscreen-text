@@ -109,7 +109,7 @@ Major decisions in this project, newest last. Small, obvious choices don't need 
 
 - **Context:** Some earlier checks used the browser built into the Claude app on wzhang40's own computer. wzhang40 asked for tests to run on the project's own test computer and on GitHub by default, so anyone can repeat them, and for personal computers to be used only for projects kept on them.
 - **Decision:** the tests run on the test computer (Linux, Chromium) and on GitHub's computers (Chromium, Firefox, WebKit). Their results and logs are read through GitHub's public API. The README's "What has been checked" table lists only those checks; the earlier check on a Windows computer is gone from it.
-- **Trade-offs:** no real phone, Windows or Mac has been used. Firefox and WebKit can be run only on GitHub, because the test computer can't download them, so each fix for them takes a push and a couple of minutes.
+- **Trade-offs:** no real phone, Windows or Mac has been used. Firefox and WebKit can be run only on GitHub, because the test computer can't download them, so each fix for them takes a push and a couple of minutes. The live page is checked by the GitHub workflow too, which compares it byte for byte with the commit, because the test computer can't reach github.io.
 
 ## D15. Spaces wrap instead of hanging (14 December 2026)
 

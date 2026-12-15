@@ -25,7 +25,7 @@ Every limit is shown in the faint line at the bottom of the window, and enforced
 - **Nothing is saved.** Reloading or closing the page clears the text, on purpose.
 - **iPhone.** While typing, the keyboard may cover the lower part of the text. (Expected from the platform's documentation; not yet tried on an iPhone.)
 
-Limits measured in Chrome's engine (Chromium 158) on a Linux test computer whose system font is Inter. Other devices' fonts give somewhat different numbers.
+Limits measured in Chromium 158 on the Linux test computer, whose system font is Inter. Other fonts give somewhat different numbers: on GitHub's computers (DejaVu Sans), the upright phone allows 23,840 characters.
 
 | Window (CSS pixels) | Screen pixels per CSS pixel | Smallest size | Character limit |
 | --- | --- | --- | --- |
@@ -39,19 +39,19 @@ Limits measured in Chrome's engine (Chromium 158) on a Linux test computer whose
 
 ## What has been checked, and how
 
-Every check here runs on computers anyone can use: this project's own test computer (Linux, Chromium 158) or GitHub's, from the tests in `tests/`. None was run on a personal device.
+Every check here runs on computers anyone can use: this project's own test computer (Linux, Chromium 158) and GitHub's (Ubuntu 26.04), from the tests in `tests/` and the workflow in `.github/workflows/test.yml`. Each push runs them on GitHub; the results are under [Actions](https://github.com/wzhang40/fullscreen-text/actions). None was run on a personal device.
 
 | Claim | How it is known |
 | --- | --- |
-| Text is as large as fits, centred, and never cut off | Tested automatically in Chromium 158 on 14 December 2026: 15 hand-picked texts (including Chinese, Arabic, emoji and a web address) and 700 random texts, in seven windows of different sizes and resolutions, each compared with a second, independent measurement |
-| The limits work as described above, including 12 screen pixels when zoomed out | Tested automatically in Chromium 158 |
-| A minimum font size set in the browser is respected | Tested automatically in Firefox only. Chromium, driven by the test tool, ignores that setting, so it can't be tested there |
-| Loads nothing and sends nothing, from a file or a web server | Tested automatically in Chromium 158 |
-| Works without what iPhone Lockdown Mode turns off | Simulated in Chromium 158 (those features removed before the page loads). Not yet tried in Lockdown Mode on a device |
-| The same, with another font | Tested automatically in Chromium 158 with DejaVu Sans, the font on GitHub's Linux computers |
-| The tests catch real faults | Nine faults put in on purpose. Seven made the Chromium tests fail: no centring, never splitting words, no "Full" check, sizes 3 px too big, resolution ignored, the old rule for shrunken windows, and a search off by one. The other two guard against Firefox behaviour (the browser's own minimum, and where the search restarts after a refusal), so only the Firefox tests can catch them; that has not been tried yet |
-| Firefox and Safari's engine (WebKit) | The tests run on GitHub in both: see the latest run under [Actions](https://github.com/wzhang40/fullscreen-text/actions). Earlier versions failed there (a viewport setting Safari doesn't know, a 1-pixel rounding in Firefox); this version fixes those. Treat both as untested until a run passes |
-| Real phones | Not tried |
+| Text is as large as fits, centred, and never cut off | Tested automatically on 14 December 2026 in Chromium 158 here, and on GitHub in Chrome for Testing 153, Firefox 155 and WebKit 26.6 (Safari's engine): 15 hand-picked texts (including Chinese, Arabic, emoji and a web address) and 700 random texts, in seven windows of different sizes and resolutions, each compared with a second, independent measurement |
+| The limits work as described above, including 12 screen pixels when zoomed out | Tested automatically in the same four browsers |
+| A minimum font size set in the browser is respected | Tested automatically in Firefox 155. Chromium, driven by the test tool, ignores that setting in its profile, and WebKit has no such setting to set, so neither can test it |
+| Loads nothing and sends nothing, from a file or a web server | Tested automatically in the same four browsers. Firefox asks for the site icon by itself; the page's policy blocks that request, as intended |
+| The live page is the tested file | After each push to main, the GitHub workflow waits until https://wzhang40.github.io/fullscreen-text/ is byte-for-byte the committed `index.html` |
+| Works without what iPhone Lockdown Mode turns off | Simulated in the same four browsers (those features removed before the page loads). Not tried in Lockdown Mode on a device |
+| The same, with another font | Tested automatically with Inter here and DejaVu Sans, the font on GitHub's computers |
+| The tests catch real faults | Nine faults put in on purpose. Seven made the Chromium tests fail: no centring, never splitting words, no "Full" check, sizes 3 px too big, resolution ignored, the old rule for shrunken windows, and a search off by one. The other two guard against Firefox behaviour (the browser's own minimum, and where the search restarts after a refusal), so only the Firefox tests could catch them; that has not been tried |
+| Real phones, iPhone Lockdown Mode, Windows and macOS | Not tried |
 
 ## Files
 
@@ -65,7 +65,7 @@ Every check here runs on computers anyone can use: this project's own test compu
 | `LESSONS.md` | What building it taught |
 | `CLAUDE.md` | Working notes for Claude: what must stay true, and what to run |
 | `package.json`, `package-lock.json` | The test tool (Playwright), pinned. Not needed to use the page |
-| `.github/workflows/test.yml` | Runs the tests on GitHub in three browser engines |
+| `.github/workflows/test.yml` | Runs the tests on GitHub in three browser engines, then checks the live page matches `index.html` |
 
 ## Editing and testing
 
