@@ -15,9 +15,18 @@ What this project taught, especially surprises and mistakes. Mark a lesson **(ge
 - **(general) Once text is over its `maxlength`, Chrome turns a same-length replacement into a deletion:** the selected letters go, and the typed one is dropped. Typing more is blocked. So text that is too long after a window shrinks can only get shorter, which suits this page, but it is easy to misread in a test.
 - **Playwright's `fill()` sends extra `input` events.** Tests that check reactions to one edit use `keyboard.insertText()`.
 
+- **(general) Whole-pixel sizes hide small changes.** Once text was already too small, the rule "a change may not make it smaller" let new lines through: one more line among forty shrinks the text by less than a pixel, so the rounded size stayed the same. The rule became "neither longer nor smaller".
+
+## Resolution
+
+- **(general) Count both kinds of pixel.** A character needs about 12 screen pixels to be drawn (Chinese; Latin needs about 5), but on a phone with 3 screen pixels per CSS pixel that is under a millimetre. A smallest size needs a floor in CSS pixels, which browsers scale to the screen, as well as one in screen pixels (`devicePixelRatio`), which matters when a page is zoomed out.
+- **(general) Safari on iPhone zooms in on text boxes with text under 16 CSS pixels.** A text box that may show small text should keep at least 16.
+- **(general) A bigger limit makes measuring the bottleneck.** With 44,000 characters allowed, each measurement of the text took about 18 ms, and a search from scratch needed twelve. Starting the search from the current answer cut a key press to three measurements.
+
 ## Testing
 
 - **(general) Break the code on purpose to test the tests.** Of five deliberate faults (no vertical centring, never splitting words, no "Full" check, sizes 3 pixels too big, README out of step), four were caught at once. The missing centring passed, because the check excused any text with no gap above it. With the excuse removed, all five fail and the real page passes.
+- For the simpler version, seven deliberate faults (the five above with README drift swapped for "resolution ignored", plus the old rule for shrunken windows and a search off by one) all made tests fail.
 
 - **(general) Test with more than one font.** A test passed with the Inter font and failed on GitHub's machines, where DejaVu Sans is wider: its fixed sample text no longer fitted the limit. Tests now size their text from the limit the page measures. Reproduced locally by pointing fontconfig at DejaVu Sans (`FONTCONFIG_FILE`).
 

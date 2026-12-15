@@ -4,76 +4,80 @@ This explains every part of [`index.html`](index.html): what it does, how to che
 
 ## What the page does
 
-You type into one big text box. The page makes the text as large as it can while every word still fits on the screen, with a margin all round, and puts it in the middle. A bar at the top shows how many characters you have used and how many the window allows. **Show** hides the bar, makes the page full screen where the browser allows it, and asks the browser to keep the screen on. A tap, a click or a key brings the bar back.
+The whole window is one big text box. Whatever you type is made as large as it can be while every word still fits, with a margin all round, and is put in the middle. There is no separate editing and showing: what you see while typing is what others see. A faint line at the bottom shows how many characters you have used and how many the window allows.
 
-What it deliberately leaves out: saving, sharing links, fonts, colours, scrolling text and animations. Each would add code to check and, for saving and sharing, a way for private text to leave the screen. The page follows the device's light or dark setting and uses its own system font in bold.
+What it deliberately leaves out: full screen (the browser's own full screen works, and the page follows it), saving, sharing links, fonts, colours and effects. Each would add code to check and, for saving and sharing, a way for private text to leave the screen. The page follows the device's light or dark setting and uses its own system font in bold.
 
 ## The parts of the page
 
-**Lines 27-35: the bar, the text box, and the ruler**
+**Lines 24-28: the text box, the counter line, and the ruler**
 
 ```html
-<div id="bar">
-<span id="count">0 / 0</span>
-<span id="status" role="status"></span>
-<button id="show" type="button">Show</button>
-</div>
 <main id="stage">
-<textarea id="text" aria-label="Text to show" placeholder="Type here" dir="auto" autofocus spellcheck="false" autocomplete="off" writingsuggestions="false"></textarea>
+<textarea id="text" aria-label="Text to show" aria-describedby="info" placeholder="Type here" dir="auto" autofocus spellcheck="false" autocomplete="off" writingsuggestions="false"></textarea>
 </main>
+<p id="info"><span id="status" role="status"></span><span id="count">0 / 0</span></p>
 <textarea id="ruler" aria-hidden="true" tabindex="-1" readonly dir="auto" spellcheck="false" autocomplete="off"></textarea>
 ```
 
-- The **bar** holds the counter, a status line for messages, and the Show button. `role="status"` makes screen readers announce the messages.
-- The **stage** is the area below the bar. Its padding is the margin.
-- The **text box** (`#text`) is where you type, and it is also the display, so what you see while typing is what others will see. `dir="auto"` lets Arabic or Hebrew run right to left. `spellcheck="false"` matters for privacy: Chrome's enhanced spell-check sends what you type to Google. `autocomplete="off"` stops the browser remembering the text, and `writingsuggestions="false"` turns off the browser's own writing suggestions.
+- The **stage** is the area around the text box. Its padding is the margin.
+- The **text box** (`#text`) is where you type, and it is also the display. `autofocus` puts the cursor in it when the page opens, so you can type at once. `dir="auto"` lets Arabic or Hebrew run right to left. `spellcheck="false"` matters for privacy: Chrome's enhanced spell-check sends what you type to Google. `autocomplete="off"` stops the browser remembering the text, and `writingsuggestions="false"` turns off the browser's own writing suggestions.
+- The **counter line** (`#info`) holds a status message on the left and the counter on the right. `role="status"` makes screen readers announce the messages, and `aria-describedby` makes them read the line when the text box is selected.
 - The **ruler** (`#ruler`) is a second text box that nobody sees. The page puts the text into it to measure how big the text would be at a given size. It is read-only, hidden from screen readers (`aria-hidden`) and skipped by the Tab key (`tabindex="-1"`).
 
-**Lines 16-23: the layout**
+**Lines 12-20: the layout**
 
 ```css
-#stage { flex: 1; min-height: 0; display: flex; padding: 5vmin; }
+#stage { flex: 1; min-height: 0; display: flex; padding: 5vmin 5vmin 0; }
 #text, #ruler { box-sizing: border-box; margin: 0; padding: 0; border: 0; resize: none; overflow: hidden; outline: none;
   background: transparent; color: inherit; font: 700 1rem system-ui, sans-serif; text-align: center; white-space: pre-wrap; }
 #text { flex: 1; min-width: 0; }
 #text::placeholder { color: GrayText; opacity: 1; }
 #ruler { position: absolute; top: 0; left: 0; height: 0; visibility: hidden; }
-.showing #bar { display: none; }
-.showing #text { pointer-events: none; }
+#info { flex: none; display: flex; gap: 1em; justify-content: flex-end; margin: 0; padding: 0.25rem 5vmin; min-height: 5vmin;
+  box-sizing: border-box; color: GrayText; font-size: 0.75rem; line-height: 1.25; }
+#status { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 ```
 
-- `padding: 5vmin` is the margin: 5% of the window's shorter side, on every side. (`vmin` is 1% of the shorter side.)
-- The page is a column: the bar, then the stage, which takes all the remaining height (`flex: 1`). The text box fills the stage. `min-width: 0` stops a big font from making the box wider than the screen.
+- The page is a column: the stage, which takes all the height it can (`flex: 1`), then the counter line.
+- The margin is `5vmin`: 5% of the window's shorter side. (`vmin` is 1% of the shorter side.) The stage has it on the top, left and right. At the bottom, the counter line takes its place: it is at least `5vmin` tall, so the counter sits in the bottom margin rather than taking room from the text.
+- The text box fills the stage. `min-width: 0` stops a big font from making the box wider than the window.
 - The text box and the ruler share one rule, so they always use the same font and wrap lines the same way. `font: 700 ...` is bold, in the device's own font. The line height is the font's own (`normal`), so tall letters never stick out of their line.
 - `white-space: pre-wrap` keeps your line breaks and spaces, and wraps long lines.
 - The ruler is zero pixels tall. Its text spills out of it, and that spill (its `scrollHeight`) is exactly the height of the text.
-- While showing, the body has the class `showing`: the bar disappears, and clicks pass through the text box to the stage, which turns them into "go back to editing".
 
-## The settings
+## The smallest size
 
-**Lines 42-44: settings**
+**Lines 35-37: settings**
 
 ```js
-const SMALLEST_SHARE = 1 / 12; // the smallest font size allowed is 1/12 of the window's shorter side,
-const SMALLEST_PX = 24;        // and never less than 24 pixels
+const SMALLEST_CSS_PX = 16;    // the smallest font size: 16 CSS pixels (the browser's normal text size),
+const SMALLEST_DEVICE_PX = 12; // and at least 12 of the screen's own pixels, enough to draw any character
 const SAMPLE = 'the quick brown fox jumps over the lazy dog'; // typical text, for estimating the limit
 ```
 
-"Clearly visible" needs a number. Here it is: the font size may never be smaller than 1/12 of the window's shorter side, or 24 pixels, whichever is larger. On a laptop window 900 pixels tall that is 75 pixels; on a phone 390 pixels wide, 33 pixels. Because the smallest size grows with the window, text that is readable across a room on a phone is readable across a room on a TV. The README's limits section and the tests read these lines, so they can't drift apart.
+The rule is "every character must still be recognisable". Two kinds of pixel matter:
 
-**Lines 61-63: the smallest readable size**
+- **Screen pixels**, the dots the screen is made of. A character needs enough of them to be drawn. Latin letters can be drawn in a grid only 5 pixels tall, but Chinese characters need about 12 x 12, and even that is barely legible. So: at least 12 screen pixels.
+- **CSS pixels**, the unit web pages use. Browsers scale them to the screen, so that a CSS pixel looks about the same size on a phone, a laptop or a TV. Most phones use 3 screen pixels for each CSS pixel. There, 12 screen pixels would be 4 CSS pixels, under a millimetre: drawable, but too small to see. So: at least 16 CSS pixels, the size browsers use for normal text. It is also the size below which Safari on iPhone zooms in when you tap a text box.
+
+Whichever is larger wins. On almost every screen that is 16 CSS pixels. The 12 screen pixels win only when the page is zoomed out below 75%, when a CSS pixel becomes less than one screen pixel.
+
+The README's limits section and the tests read these lines, so they can't drift apart.
+
+**Lines 52-54: the smallest size for this screen**
 
 ```js
 function smallestSize() {
-  return Math.ceil(Math.max(SMALLEST_PX, Math.min(innerWidth, innerHeight) * SMALLEST_SHARE));
+  return Math.ceil(Math.max(SMALLEST_CSS_PX, SMALLEST_DEVICE_PX / devicePixelRatio));
 }
 ```
 
-`innerWidth` and `innerHeight` are the window's size in CSS pixels. `Math.ceil` rounds up to a whole pixel.
+`devicePixelRatio` is the browser's count of screen pixels per CSS pixel: 1 on most desktop screens, 2 or 3 on phones and high-resolution laptops, and less than 1 when the page is zoomed out. Dividing 12 screen pixels by it gives the same size in CSS pixels. `Math.ceil` rounds up to a whole pixel.
 
 ## Finding the largest size that fits
 
-**Lines 65-72: does the text fit at this size?**
+**Lines 56-63: does the text fit at this size?**
 
 ```js
 // Does the ruler's text fit in a box of width x height pixels at this font size?
@@ -93,43 +97,79 @@ The browser does the measuring. The page sets the ruler's font size, and the bro
 
 Why a hidden text box, and not a simpler element? The first version measured with a `<div>`. It agreed with the text box until a line ended in a space: a `<div>` lets that space hang past the edge, while a text box counts it, so the `<div>` said "fits" when the text box overflowed by 2 pixels. Measuring with the same kind of element removes the difference. (LESSONS.md has the details.)
 
-**Lines 76-84: the largest size, by halving**
+**Lines 68-88: the largest size, starting from the size shown now**
 
 ```js
-function largestSize(splitWords, width, height) {
-  let low = 0;
-  let high = Math.floor(height); // letters can't be taller than the box
-  while (low < high) {
-    const middle = Math.ceil((low + high) / 2);
-    if (fits(middle, splitWords, width, height)) low = middle; else high = middle - 1;
+function largestSize(splitWords, width, height, guess) {
+  const test = size => fits(size, splitWords, width, height);
+  let low = 0;                       // the largest size known to fit (0: none yet)
+  let high = Math.floor(height) + 1; // the smallest size known not to fit (letters can't be taller than the box)
+  let step = 1;
+  const start = Math.min(Math.max(1, guess), high - 1);
+  if (test(start)) {
+    low = start;
+    while (low + step < high && test(low + step)) { low += step; step *= 2; }
+    high = Math.min(high, low + step);
+  } else {
+    high = start;
+    while (high - step > 0 && !test(high - step)) { high -= step; step *= 2; }
+    low = Math.max(0, high - step);
+  }
+  while (high - low > 1) {
+    const middle = Math.floor((low + high) / 2);
+    if (test(middle)) low = middle; else high = middle;
   }
   return low;
 }
 ```
 
-This is a binary search, the "guess a number between 1 and 1,000" game. Bigger text never fits better than smaller text, so if the middle size fits, the answer is that size or larger; if not, it is smaller. Each step halves the range, so even a 4K screen (sizes up to about 2,000 pixels) needs only 11 measurements.
+Bigger text never fits better than smaller text, so there is one largest size that fits, and every size below it fits too. The search keeps two numbers: `low`, a size known to fit, and `high`, a size known not to. The answer lies between them.
 
-`low` always holds a size known to fit (or 0, meaning "none"), and `high` the largest size not yet ruled out. When they meet, that is the answer.
+1. **Start from the size shown now.** One key press rarely changes the size by more than a pixel or two.
+2. **Jump** away from it, up if it fits and down if it doesn't, in steps of 1, 2, 4, 8 and so on, until the answer is passed. Then it lies between `low` and `high`.
+3. **Halve the gap** between them, as in the "guess a number between 1 and 1,000" game, until they are next to each other. `low` is the answer.
 
-**Lines 101-128: laying out the text**
+A typical key press needs three measurements, and a paste into an empty box about fifteen. Measuring takes longer the more text there is, so this matters: a 4K screen allows over 40,000 characters. Searching from scratch each time took about 12 measurements and 210 ms per key there, and starting from the size shown brought it to 3 measurements and 32 ms on the test computer.
+
+**Lines 90-101: the character limit (an estimate)**
+
+```js
+// About how many characters of typical text fit at the smallest size.
+// It becomes the box's maxlength and the counter's limit. The exact check is in edited().
+function estimateLimit(width, height) {
+  ruler.style.width = '0';
+  ruler.style.whiteSpace = 'pre'; // no wrapping: the sample stays on one line, which spills out to its full width
+  ruler.style.fontSize = smallestSize() + 'px';
+  ruler.value = SAMPLE;
+  const perCharacter = ruler.scrollWidth / SAMPLE.length;
+  const lineHeight = ruler.scrollHeight;
+  ruler.style.whiteSpace = '';
+  return Math.floor(width / perCharacter) * Math.floor(height / lineHeight);
+}
+```
+
+The page measures one line of ordinary text at the smallest size, works out the average width of a character, and multiplies: characters per line times lines. It uses the device's real font, so it adapts to every device.
+
+This number becomes the box's `maxlength`, the [HTML attribute](https://html.spec.whatwg.org/multipage/form-control-infrastructure.html#attr-fe-maxlength) that makes the browser itself refuse to type or paste beyond it. It counts UTF-16 code units, so some emoji count as 2. It is an estimate: wide letters, long words and new lines use more room than average text.
+
+**Lines 105-131: laying out the text**
 
 ```js
 function layout() {
   const width = text.clientWidth;
   const height = text.clientHeight;
-  if (!showing) {
-    limit = estimateLimit(width, height);
-    text.maxLength = limit; // the browser itself stops typing and pasting beyond this
-  }
+  limit = estimateLimit(width, height);
+  text.maxLength = limit; // the browser itself stops typing and pasting beyond this
   const content = text.value || text.placeholder;
   ruler.style.width = width + 'px';
   ruler.value = content;
   const smallest = smallestSize();
+  const shown = parseFloat(text.style.fontSize) || smallest; // the size shown now: the search starts here
   let splitWords = false;
-  let size = largestSize(false, width, height);
+  let size = largestSize(false, width, height, shown);
   if (size < smallest) { // keeping words whole would make the text too small,
     splitWords = true;   // so let long words be split
-    size = Math.max(1, largestSize(true, width, height));
+    size = Math.max(1, largestSize(true, width, height, shown));
   }
   fits(size, splitWords, width, height); // set the ruler to the chosen size, to measure the text's height
   const used = ruler.scrollHeight;
@@ -147,50 +187,26 @@ function layout() {
 Step by step:
 
 1. Read the box's size. `clientWidth` and `clientHeight` are the inside of the box, already without the margin.
-2. While editing, update the character limit (next section).
+2. Update the character limit.
 3. Copy the text into the ruler, at the box's width. An empty box measures its placeholder, "Type here", so that is shown large too.
-4. First try with **whole words**. Only if that would make the text smaller than the smallest readable size, allow long words (such as web addresses) to be **split**. So "Supercalifragilisticexpialidocious" shrinks to fit on one line rather than breaking, unless that would make it too small.
+4. First try with **whole words**. Only if that would make the text smaller than the smallest size, allow long words (such as web addresses) to be **split**. So "Supercalifragilisticexpialidocious" shrinks to fit on one line rather than breaking, unless that would make it too small.
 5. Apply the size to the real box, and centre the text from top to bottom by adding half the spare height above it. (A text box can centre text from left to right with `text-align: center`, but has no setting for top to bottom.)
-6. Update the counter, and say so if the text is smaller than the readable size.
+6. Update the counter, and say so if the text is smaller than the smallest size.
 
 The page sets sizes through `element.style`, which the security policy allows; it never writes a `style="..."` attribute, which the policy would block.
 
-## The limits
-
-There are two, and both are shown where you see them.
-
-**Lines 86-97: the character limit (an estimate)**
-
-```js
-// About how many characters of typical text fit at the smallest readable size.
-// It becomes the box's maxlength and the counter's limit. The exact check is in edited().
-function estimateLimit(width, height) {
-  ruler.style.width = '0';
-  ruler.style.whiteSpace = 'pre'; // no wrapping: the sample stays on one line, which spills out to its full width
-  ruler.style.fontSize = smallestSize() + 'px';
-  ruler.value = SAMPLE;
-  const perCharacter = ruler.scrollWidth / SAMPLE.length;
-  const lineHeight = ruler.scrollHeight;
-  ruler.style.whiteSpace = '';
-  return Math.floor(width / perCharacter) * Math.floor(height / lineHeight);
-}
-```
-
-The page measures one line of ordinary text at the smallest readable size, works out the average width of a character, and multiplies: characters per line times lines. It is measured with the device's real font, so it adapts to every device.
-
-This number becomes the box's `maxlength`, the [HTML attribute](https://html.spec.whatwg.org/multipage/form-control-infrastructure.html#attr-fe-maxlength) that makes the browser itself refuse to type or paste beyond it. It counts UTF-16 code units, so some emoji count as 2. It is an estimate: wide letters, long words and new lines use more room than average text.
-
-**Lines 130-146: the exact check after every change**
+**Lines 133-150: the exact check after every change**
 
 ```js
 // After every change to the text: lay it out, and undo the change if it made the text too small.
-// If the window has shrunk so the text is already too small, a change is kept if it doesn't make
-// the text any smaller, so deleting still works.
+// If the window has shrunk so the text is already too small, a change is kept only if it makes
+// the text neither longer nor smaller, so deleting still works but adding doesn't.
 function edited(composing) {
   if (text.value === accepted) return; // nothing changed (some browsers send extra events)
   const size = layout();
   if (composing) return; // an input method (as for Chinese) is still building a word
-  if (size < smallestSize() && size < acceptedSize) {
+  const harmless = size >= acceptedSize && text.value.length <= accepted.length;
+  if (size < smallestSize() && !harmless) {
     text.value = accepted;
     text.setSelectionRange(selection[0], selection[1]);
     acceptedSize = layout();
@@ -202,81 +218,28 @@ function edited(composing) {
 }
 ```
 
-So even under the character limit, a change is refused if it would make the text smaller than the readable size: for example a fifteenth new line on a phone held sideways. The page puts back the last accepted text and the cursor where it was, and says "Full".
+So even under the character limit, a change is refused if it would make the text smaller than the smallest size: for example, one new line too many. The page puts back the last accepted text and the cursor where it was, and says "Full".
 
 Two cases needed care:
 
-- **The window got smaller.** Turn a phone, or shrink a window, and text that fitted may now be too small. The page never deletes your text: it shows it smaller and says "Too long for this window, shown smaller". A change is then kept if it doesn't make the text any smaller, so you can always delete, and can't make it worse. (An earlier rule, "shorter text is always allowed", let a shorter paste through that was still too small. The random tests found it.)
+- **The window got smaller.** Turn a phone, or shrink a window, and text that fitted may now be too small. The page never deletes your text: it shows it smaller and says "Too long for this window, shown smaller". A change is then kept only if it makes the text neither longer nor smaller, so you can always delete, and can't make it worse. Both conditions are needed. "Not smaller" alone let new lines through, because sizes are whole pixels and one more line among forty shrinks the text by less than one. "Shorter" alone let through a shorter paste that was still too small. The tests found both.
 - **Input methods.** For Chinese, Japanese and other languages, an input method builds a word over several key presses, and the text box shows the unfinished word. Undoing in the middle would break the input method, so the check waits for the `compositionend` event.
 
-## Showing and editing
-
-**Lines 148-158: Show**
-
-```js
-// Show: hide the bar, stop editing, and fill the screen where the browser allows it.
-function show() {
-  showing = true;
-  document.body.classList.add('showing');
-  text.readOnly = true;
-  text.blur(); // also puts a phone's keyboard away
-  if (document.fullscreenEnabled && !document.fullscreenElement) {
-    document.documentElement.requestFullscreen().catch(() => {}); // if refused, the text still fills the window
-  }
-  if ('wakeLock' in navigator) keepAwake();
-}
-```
-
-Hiding the bar gives the text the whole window, and the layout runs again with the bigger box. The [Fullscreen API](https://fullscreen.spec.whatwg.org/) is used only when the browser offers it; iPhones don't offer it to web pages, and there the text still fills Safari's window. Browsers allow full screen only straight after a click or tap, which is why it is asked for here.
-
-**Lines 160-179: Edit, and keeping the screen on**
-
-```js
-// Edit: bring the bar back and put the cursor in the text.
-function edit() {
-  showing = false;
-  document.body.classList.remove('showing');
-  text.readOnly = false;
-  text.focus();
-  if (wakeLock) wakeLock.release().catch(() => {});
-  wakeLock = null;
-}
-
-// Asks the browser to keep the screen on while showing. If it says no, the screen may dim as usual.
-async function keepAwake() {
-  if (wakeLock && !wakeLock.released) return;
-  try {
-    const lock = await navigator.wakeLock.request('screen');
-    if (showing) wakeLock = lock; else lock.release().catch(() => {});
-  } catch (refused) {
-    // for example, battery saver is on: nothing else to do
-  }
-}
-```
-
-A phone screen normally dims after half a minute, which would end the display. The [Screen Wake Lock API](https://www.w3.org/TR/screen-wake-lock/) asks the browser to keep it on. The page asks only while showing and lets go as soon as you edit. If you go back to editing before the browser answers, the lock is released at once.
-
-**Lines 181-201: what starts each step**
+**Lines 152-158: what starts each step**
 
 ```js
 text.addEventListener('beforeinput', () => { selection = [text.selectionStart, text.selectionEnd]; });
 text.addEventListener('input', event => edited(event.isComposing));
 text.addEventListener('compositionend', () => edited(false));
-showButton.addEventListener('click', show);
-...
-document.addEventListener('keydown', event => {
-  if (!showing || event.ctrlKey || event.altKey || event.metaKey) return;
-  if (event.key.length === 1 || ['Enter', 'Tab', 'Backspace', 'Delete'].includes(event.key)) event.preventDefault();
-  edit();
-});
-...
+// A click or tap in the margin also puts the cursor in the text.
+stage.addEventListener('click', () => text.focus());
+// Lay the text out again whenever its space changes: window resized or zoomed, phone turned.
 new ResizeObserver(() => { acceptedSize = layout(); }).observe(stage);
 ```
 
 - `beforeinput` remembers where the cursor was before each change, so a refused change can put it back.
-- While showing, a click, a tap or any key goes back to editing. A key that would type or delete is held back, so returning to edit doesn't change your text. Keys such as F5 and F11 keep their usual job, and shortcuts with Ctrl, Alt or Cmd are left alone.
-- Leaving full screen (Esc) also returns to editing, and the screen lock is asked for again when the page comes back into view, because browsers release it when a page is hidden.
-- A [`ResizeObserver`](https://www.w3.org/TR/resize-observer/) lays the text out again whenever the stage changes size: the window resized, a phone turned, the bar shown or hidden, full screen entered or left.
+- A click or tap in the margin puts the cursor in the text, so the whole window is somewhere to type.
+- A [`ResizeObserver`](https://www.w3.org/TR/resize-observer/) lays the text out again whenever the stage changes size: the window resized, a phone turned, the browser's full screen entered or left, or the page zoomed (zooming changes how many CSS pixels fit in the window, and `devicePixelRatio` with it).
 
 ## How it stays safe
 
@@ -288,17 +251,18 @@ new ResizeObserver(() => { acceptedSize = layout(); }).observe(stage);
 
 A [Content Security Policy](https://www.w3.org/TR/CSP3/) tells the browser what the page may do. `default-src 'none'` forbids loading or sending anything. The only script and styles allowed are the page's own, identified by their SHA-256 fingerprints, so injected code would not run. `require-trusted-types-for 'script'` ([Trusted Types](https://w3c.github.io/trusted-types/dist/spec/)) makes Chrome and Edge refuse to turn text into HTML at all.
 
-And the second lock: the code only reads and writes text with `.value` and `.textContent`, never as HTML. What you type is shown exactly as typed, even if it looks like code. SECURITY.md lists what the page protects against and what it can't.
+And the second lock: the code only reads and writes text with `.value` and `.textContent`, never as HTML. What you type is shown exactly as typed, even if it looks like code. The page asks the browser for nothing else: no full screen, no screen lock, no storage, no clipboard. SECURITY.md lists what the page protects against and what it can't.
 
 ## How to check it
 
-- `npm test` checks the safety rules (with the workbench's `page-check`), the settings named in the README, and this tutorial's excerpts. It needs only Node.js.
-- `npm run test:browser` opens the page in real browsers and checks, against a second, independent measurement, that the text is as large as fits, centred and never cut off: 15 hand-picked texts and 600 random ones in six window sizes. It also checks the limits, Show and Edit, that nothing is loaded or sent, and that the page works without what iPhone Lockdown Mode turns off.
-- By hand: open `index.html`, type, resize the window, press Show, and try the README's limits.
+- `npm test` checks the safety rules (with the workbench's `page-check`), that the script asks for no extra browser features, the settings named in the README, and this tutorial's excerpts. It needs only Node.js.
+- `npm run test:browser` opens the page in real browsers and checks, against a second, independent measurement, that the text is as large as fits, centred and never cut off. It uses 15 hand-picked texts and 700 random ones, in seven windows of different sizes and resolutions. It also checks the limits (including when zoomed out), that nothing is loaded or sent, and that the page works without what iPhone Lockdown Mode turns off.
+- To check with another font on Linux, point fontconfig at it: `FONTCONFIG_FILE=my-fonts.conf npm run test:browser` (LESSONS.md says more).
+- By hand: open `index.html`, type, resize and zoom the window, and try the README's limits.
 
 ## How to change it
 
-- **Smallest size:** change `SMALLEST_SHARE` or `SMALLEST_PX` (lines 42-43), and the README's limits section to match. `npm test` fails until they agree.
-- **Margin:** change `5vmin` in line 16, and the README.
-- **Font or weight:** change `font: 700 1rem system-ui, sans-serif` in line 18. Use a font already on the device: a downloaded font would need the security policy loosened, and iPhone Lockdown Mode blocks it.
+- **Smallest size:** change `SMALLEST_CSS_PX` or `SMALLEST_DEVICE_PX` (lines 35-36), and the README's limits section to match. `npm test` fails until they agree.
+- **Margin:** change `5vmin` in lines 12 and 18, and the README.
+- **Font or weight:** change `font: 700 1rem system-ui, sans-serif` in line 14. Use a font already on the device: a downloaded font would need the security policy loosened, and iPhone Lockdown Mode blocks it.
 - **After any change to the styles or script**, update the fingerprints in line 5, or the browser will block the page: `node tests/page-check.mjs index.html --fix-fingerprints`. Then update this tutorial's line numbers and excerpts; `npm test` shows which no longer match.

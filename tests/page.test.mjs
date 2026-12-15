@@ -15,6 +15,12 @@ test("the page passes every page-check rule, with nothing allowed as an exceptio
   assert.deepEqual(failed, []);
 });
 
+test("the script asks the browser for nothing beyond showing text: no full screen, screen lock, storage or clipboard", () => {
+  const script = html.match(/<script>([\s\S]*?)<\/script>/)[1];
+  const found = script.match(/requestFullscreen|wakeLock|localStorage|sessionStorage|indexedDB|document\.cookie|clipboard|geolocation|Notification|getUserMedia/g);
+  assert.equal(found, null);
+});
+
 test("both text boxes have spell-check and autocomplete off", () => {
   for (const id of ["text", "ruler"]) {
     const tag = html.match(new RegExp(`<textarea id="${id}"[^>]*>`))[0];
@@ -24,11 +30,11 @@ test("both text boxes have spell-check and autocomplete off", () => {
 });
 
 test("the README states the limits the code enforces", () => {
-  const share = html.match(/const SMALLEST_SHARE = 1 \/ (\d+);/)[1];
-  const floor = html.match(/const SMALLEST_PX = (\d+);/)[1];
-  const margin = html.match(/#stage \{[^}]*padding: (\d+)vmin;/)[1];
-  assert.ok(readme.includes(`1/${share} of the window's shorter side`), `README should say 1/${share}`);
-  assert.ok(readme.includes(`${floor} pixels`), `README should say ${floor} pixels`);
+  const cssPx = html.match(/const SMALLEST_CSS_PX = (\d+);/)[1];
+  const devicePx = html.match(/const SMALLEST_DEVICE_PX = (\d+);/)[1];
+  const margin = html.match(/#stage \{[^}]*padding: (\d+)vmin/)[1];
+  assert.ok(readme.includes(`${cssPx} CSS pixels`), `README should say ${cssPx} CSS pixels`);
+  assert.ok(readme.includes(`${devicePx} of the screen's own pixels`), `README should say ${devicePx} of the screen's own pixels`);
   assert.ok(readme.includes(`${margin}% of the window's shorter side`), `README should say a ${margin}% margin`);
   for (const message of html.match(/'(Window too small|Too long[^']*|Full:[^']*)'/g).map((m) => m.slice(1, -1))) {
     assert.ok(readme.includes(message), `README should quote the message "${message}"`);
@@ -48,5 +54,5 @@ test("every code excerpt in TUTORIAL.md matches the lines of index.html it names
       line === "..." ? "(?:[^\\n]*\\n)*?[^\\n]*" : line.split("...").map(escape).join("[^\\n]*")).join("\\n") + "$");
     assert.match(actual, expected, `TUTORIAL.md excerpt for lines ${from}-${to}`);
   }
-  assert.ok(excerpts >= 12, `only ${excerpts} excerpts found`);
+  assert.ok(excerpts >= 10, `only ${excerpts} excerpts found`);
 });
