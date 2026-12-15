@@ -1,0 +1,24 @@
+# Lessons
+
+What this project taught, especially surprises and mistakes. Mark a lesson **(general)** if it applies beyond this project, and copy it to https://github.com/wzhang40/workbench/blob/main/LESSONS.md.
+
+## Measuring text
+
+- **(general) Measure text with the same kind of element that shows it.** A hidden `<div>` with the same font and width agreed with the `<textarea>` until a line ended in a space: the `<div>` lets the space hang past the edge, the text box counts it. The `<div>` said "fits" while the text box overflowed by 2 pixels. A hidden `<textarea>` fixed it.
+- **(general) A fixed line height can be smaller than the font's own.** With `line-height: 1.2`, the Inter font's letters (1.21 tall) reached past their lines, and a text box's `scrollHeight` grew by 0.5% of the font size: 5 pixels at 1,000. `line-height: normal` uses the font's own spacing. Fonts differ: Windows' Segoe UI needs about 1.33.
+- **A zero-height text box measures its text.** Its `scrollHeight` is then the text's height, and with `white-space: pre` and zero width, `scrollWidth` is the width of a line.
+
+## Checking input
+
+- **(general) Some browsers send several `input` events for one change.** Chrome, given multi-line text through automation (`Input.insertText`), sends one `beforeinput` and then an `input` event per line. Code that reacts to `input` must cope with events where nothing changed; here the second event was clearing the "Full" message.
+- **Say the rule you mean.** "Shorter text is always allowed" was meant to let people delete when a window shrank. Random tests found it also let a shorter paste through that was still too small. "A change may not make the text smaller" says what was meant.
+- **(general) Once text is over its `maxlength`, Chrome turns a same-length replacement into a deletion:** the selected letters go, and the typed one is dropped. Typing more is blocked. So text that is too long after a window shrinks can only get shorter, which suits this page, but it is easy to misread in a test.
+- **Playwright's `fill()` sends extra `input` events.** Tests that check reactions to one edit use `keyboard.insertText()`.
+
+## Testing
+
+- **(general) Break the code on purpose to test the tests.** Of five deliberate faults (no vertical centring, never splitting words, no "Full" check, sizes 3 pixels too big, README out of step), four were caught at once. The missing centring passed, because the check excused any text with no gap above it. With the excuse removed, all five fail and the real page passes.
+
+## Tools
+
+- **The build computer's network may block browser downloads.** Only a preinstalled Chromium was available, so Firefox and WebKit are left to the GitHub workflow. The README says which engines have actually run.

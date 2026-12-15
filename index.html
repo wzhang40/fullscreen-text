@@ -1,0 +1,204 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-385QdcQOMZjQ2tNzLBnw28FqkpGLFB1jsliO/QeErtg='; style-src 'sha256-fAp9E3Ndfjz/MwRC52dIWiQvTHrfM4MwT7f1aafltqA='; form-action 'none'; base-uri 'none'; require-trusted-types-for 'script'">
+<meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
+<meta name="color-scheme" content="light dark">
+<title>Full Screen Text</title>
+<style>
+html, body { height: 100%; margin: 0; overflow: hidden; }
+body { display: flex; flex-direction: column; background: Canvas; color: CanvasText; font: 1rem system-ui, sans-serif; }
+#bar { flex: none; display: flex; align-items: center; gap: 0.75rem; height: 3rem; padding: 0 0.75rem; border-bottom: 1px solid GrayText; }
+#count { white-space: nowrap; font-variant-numeric: tabular-nums; }
+#status { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+#show { font: inherit; min-height: 2.5rem; padding: 0 1.25rem; }
+#stage { flex: 1; min-height: 0; display: flex; padding: 5vmin; }
+#text, #ruler { box-sizing: border-box; margin: 0; padding: 0; border: 0; resize: none; overflow: hidden; outline: none;
+  background: transparent; color: inherit; font: 700 1rem system-ui, sans-serif; text-align: center; white-space: pre-wrap; }
+#text { flex: 1; min-width: 0; }
+#text::placeholder { color: GrayText; opacity: 1; }
+#ruler { position: absolute; top: 0; left: 0; height: 0; visibility: hidden; }
+.showing #bar { display: none; }
+.showing #text { pointer-events: none; }
+</style>
+</head>
+<body>
+<div id="bar">
+<span id="count">0 / 0</span>
+<span id="status" role="status"></span>
+<button id="show" type="button">Show</button>
+</div>
+<main id="stage">
+<textarea id="text" aria-label="Text to show" placeholder="Type here" dir="auto" autofocus spellcheck="false" autocomplete="off" writingsuggestions="false"></textarea>
+</main>
+<textarea id="ruler" aria-hidden="true" tabindex="-1" readonly dir="auto" spellcheck="false" autocomplete="off"></textarea>
+<script>
+'use strict';
+// Full Screen Text: type, and the text is shown as large as the window allows.
+// MIT Licence, copyright wzhang40. TUTORIAL.md explains every part.
+
+// Settings. The README and the tests read these lines.
+const SMALLEST_SHARE = 1 / 12; // the smallest font size allowed is 1/12 of the window's shorter side,
+const SMALLEST_PX = 24;        // and never less than 24 pixels
+const SAMPLE = 'the quick brown fox jumps over the lazy dog'; // typical text, for estimating the limit
+
+const text = document.getElementById('text');   // the text box, which is also the display
+const ruler = document.getElementById('ruler'); // an invisible, zero-height copy of the text box, for measuring
+const stage = document.getElementById('stage'); // the area around the text box, with the margins
+const count = document.getElementById('count');
+const statusLine = document.getElementById('status');
+const showButton = document.getElementById('show');
+
+let showing = false;    // true while the bar is hidden and the text is only shown
+let limit = 0;          // the most characters allowed in this window
+let accepted = '';      // the last text that passed the check in edited()
+let acceptedSize = 0;   // the font size that text is shown at
+let selection = [0, 0]; // the cursor position before the latest change
+let wakeLock = null;    // keeps the screen on while showing, where the browser allows it
+
+// The smallest font size, in pixels, that still counts as clearly readable in this window.
+function smallestSize() {
+  return Math.ceil(Math.max(SMALLEST_PX, Math.min(innerWidth, innerHeight) * SMALLEST_SHARE));
+}
+
+// Does the ruler's text fit in a box of width x height pixels at this font size?
+// splitWords false: every word must fit on one line. true: a long word may be split.
+// The ruler is zero pixels tall, so its scrollHeight is the height of its text.
+function fits(size, splitWords, width, height) {
+  ruler.style.fontSize = size + 'px';
+  ruler.style.overflowWrap = splitWords ? 'anywhere' : 'normal';
+  return ruler.scrollWidth <= width && ruler.scrollHeight <= height;
+}
+
+// The largest whole-pixel font size at which the ruler's text fits (0 if none),
+// found by halving the range of possible sizes until one is left.
+function largestSize(splitWords, width, height) {
+  let low = 0;
+  let high = Math.floor(height); // letters can't be taller than the box
+  while (low < high) {
+    const middle = Math.ceil((low + high) / 2);
+    if (fits(middle, splitWords, width, height)) low = middle; else high = middle - 1;
+  }
+  return low;
+}
+
+// About how many characters of typical text fit at the smallest readable size.
+// It becomes the box's maxlength and the counter's limit. The exact check is in edited().
+function estimateLimit(width, height) {
+  ruler.style.width = '0';
+  ruler.style.whiteSpace = 'pre'; // no wrapping: the sample stays on one line, which spills out to its full width
+  ruler.style.fontSize = smallestSize() + 'px';
+  ruler.value = SAMPLE;
+  const perCharacter = ruler.scrollWidth / SAMPLE.length;
+  const lineHeight = ruler.scrollHeight;
+  ruler.style.whiteSpace = '';
+  return Math.floor(width / perCharacter) * Math.floor(height / lineHeight);
+}
+
+// Makes the text as large as fits, centres it, and updates the counter and status line.
+// Returns the font size chosen.
+function layout() {
+  const width = text.clientWidth;
+  const height = text.clientHeight;
+  if (!showing) {
+    limit = estimateLimit(width, height);
+    text.maxLength = limit; // the browser itself stops typing and pasting beyond this
+  }
+  const content = text.value || text.placeholder;
+  ruler.style.width = width + 'px';
+  ruler.value = content;
+  const smallest = smallestSize();
+  let splitWords = false;
+  let size = largestSize(false, width, height);
+  if (size < smallest) { // keeping words whole would make the text too small,
+    splitWords = true;   // so let long words be split
+    size = Math.max(1, largestSize(true, width, height));
+  }
+  fits(size, splitWords, width, height); // set the ruler to the chosen size, to measure the text's height
+  const used = ruler.scrollHeight;
+  text.style.fontSize = size + 'px';
+  text.style.overflowWrap = splitWords ? 'anywhere' : 'normal';
+  text.style.paddingTop = Math.max(0, (height - used) / 2) + 'px'; // centre the text from top to bottom
+  text.scrollTop = 0;
+  count.textContent = text.value.length + ' / ' + limit;
+  statusLine.textContent = limit === 0 ? 'Window too small'
+    : size >= smallest ? '' : 'Too long for this window, shown smaller';
+  return size;
+}
+
+// After every change to the text: lay it out, and undo the change if it made the text too small.
+// If the window has shrunk so the text is already too small, a change is kept if it doesn't make
+// the text any smaller, so deleting still works.
+function edited(composing) {
+  if (text.value === accepted) return; // nothing changed (some browsers send extra events)
+  const size = layout();
+  if (composing) return; // an input method (as for Chinese) is still building a word
+  if (size < smallestSize() && size < acceptedSize) {
+    text.value = accepted;
+    text.setSelectionRange(selection[0], selection[1]);
+    acceptedSize = layout();
+    statusLine.textContent = 'Full: more text would be too small to read';
+  } else {
+    accepted = text.value;
+    acceptedSize = size;
+  }
+}
+
+// Show: hide the bar, stop editing, and fill the screen where the browser allows it.
+function show() {
+  showing = true;
+  document.body.classList.add('showing');
+  text.readOnly = true;
+  text.blur(); // also puts a phone's keyboard away
+  if (document.fullscreenEnabled && !document.fullscreenElement) {
+    document.documentElement.requestFullscreen().catch(() => {}); // if refused, the text still fills the window
+  }
+  if ('wakeLock' in navigator) keepAwake();
+}
+
+// Edit: bring the bar back and put the cursor in the text.
+function edit() {
+  showing = false;
+  document.body.classList.remove('showing');
+  text.readOnly = false;
+  text.focus();
+  if (wakeLock) wakeLock.release().catch(() => {});
+  wakeLock = null;
+}
+
+// Asks the browser to keep the screen on while showing. If it says no, the screen may dim as usual.
+async function keepAwake() {
+  if (wakeLock && !wakeLock.released) return;
+  try {
+    const lock = await navigator.wakeLock.request('screen');
+    if (showing) wakeLock = lock; else lock.release().catch(() => {});
+  } catch (refused) {
+    // for example, battery saver is on: nothing else to do
+  }
+}
+
+text.addEventListener('beforeinput', () => { selection = [text.selectionStart, text.selectionEnd]; });
+text.addEventListener('input', event => edited(event.isComposing));
+text.addEventListener('compositionend', () => edited(false));
+showButton.addEventListener('click', show);
+// While showing, a click or tap goes back to editing. While editing, a tap in the margin reaches the text.
+stage.addEventListener('click', () => { if (showing) edit(); else text.focus(); });
+// While showing, any key goes back to editing. A key that would type or delete is held back, so the text
+// doesn't change. Ctrl, Alt and Cmd shortcuts are left alone, and keys such as F5 keep their usual job.
+document.addEventListener('keydown', event => {
+  if (!showing || event.ctrlKey || event.altKey || event.metaKey) return;
+  if (event.key.length === 1 || ['Enter', 'Tab', 'Backspace', 'Delete'].includes(event.key)) event.preventDefault();
+  edit();
+});
+// Leaving full screen (for example with Esc) also ends showing.
+document.addEventListener('fullscreenchange', () => { if (showing && !document.fullscreenElement) edit(); });
+// The browser lets go of the screen lock when the page is hidden, so ask again when it comes back.
+document.addEventListener('visibilitychange', () => {
+  if (showing && document.visibilityState === 'visible' && 'wakeLock' in navigator) keepAwake();
+});
+// Lay the text out again whenever its space changes: window resized, phone turned, bar shown or hidden.
+new ResizeObserver(() => { acceptedSize = layout(); }).observe(stage);
+</script>
+</body>
+</html>

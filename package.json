@@ -1,0 +1,14 @@
+{
+  "name": "fullscreen-text",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Type text and show it as large as the screen allows, in one self-contained HTML file.",
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test tests/page.test.mjs",
+    "test:browser": "node --test --test-timeout=180000 tests/browser.test.mjs"
+  },
+  "devDependencies": {
+    "playwright": "1.63.0"
+  }
+}
