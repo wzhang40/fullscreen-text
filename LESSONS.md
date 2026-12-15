@@ -19,6 +19,8 @@ What this project taught, especially surprises and mistakes. Mark a lesson **(ge
 
 - **(general) Break the code on purpose to test the tests.** Of five deliberate faults (no vertical centring, never splitting words, no "Full" check, sizes 3 pixels too big, README out of step), four were caught at once. The missing centring passed, because the check excused any text with no gap above it. With the excuse removed, all five fail and the real page passes.
 
+- **(general) Test with more than one font.** A test passed with the Inter font and failed on GitHub's machines, where DejaVu Sans is wider: its fixed sample text no longer fitted the limit. Tests now size their text from the limit the page measures. Reproduced locally by pointing fontconfig at DejaVu Sans (`FONTCONFIG_FILE`).
+
 ## Tools
 
 - **The build computer's network may block browser downloads.** Only a preinstalled Chromium was available, so Firefox and WebKit are left to the GitHub workflow. The README says which engines have actually run.

@@ -328,8 +328,11 @@ for (const engine of ENGINES) {
     });
 
     test("in a small window the browser's own limit stops typing past the counter", async () => {
+      // Fill a laptop window to 70% of its limit (whatever the device's font makes that), then shrink it.
       const { page, finish } = await openPage(browser, { viewport: VIEWPORTS.laptop });
-      await replaceText(page, TEXTS["near the limit"]);
+      const laptopLimit = await page.evaluate(() => document.getElementById("text").maxLength);
+      const value = "The quick brown fox jumps over the lazy dog. ".repeat(20).slice(0, Math.floor(laptopLimit * 0.7)).trim();
+      assert.equal(await replaceText(page, value), value, "70% of the limit fits");
       await page.setViewportSize(VIEWPORTS["small window"]);
       await page.waitForFunction(() => document.getElementById("status").textContent !== "");
       const before = await page.evaluate(() => document.getElementById("text").value);

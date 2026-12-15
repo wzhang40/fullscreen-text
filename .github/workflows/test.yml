@@ -38,6 +38,21 @@ jobs:
           node-version: 22
       - run: npm ci
       - run: npx playwright install --with-deps ${{ matrix.engine }}
-      - run: npm run test:browser
+      # The full output is in the log, which GitHub shows only to people signed in.
+      # A short report also goes on the run's summary page, which anyone can read.
+      - name: Browser tests
+        shell: bash
         env:
           ENGINES: ${{ matrix.engine }}
+        run: |
+          set +e
+          npm run test:browser > output.txt 2>&1
+          status=$?
+          cat output.txt
+          {
+            echo "### Browser tests: $ENGINES"
+            echo '```'
+            grep -E '^ *(not ok|ok) |^# (pass|fail)|^#     |error:|^ +[-+] ' output.txt | head -300
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit $status
